@@ -2,7 +2,7 @@
 
 > "Loose tea & coffee, chosen by taste"
 
-This file says **what** we're building and in what order. `CLAUDE.md` says **how** to work on it.
+This file says **what** we're building and in what order. `CLAUDE.md` says **how** to work on it. The full project brief is in `docs/BRIEF.md`.
 
 ## 1. Product
 
@@ -10,36 +10,104 @@ BrewBazaar is an online shop for loose-leaf tea and coffee that sells in India (
 
 ### Users
 
-| Who | Can do |
-| --- | --- |
-| Guest | Browse the catalogue and view products |
-| Customer (`USER`) | Everything a guest can, plus cart, checkout and order history |
-| Admin (`ADMIN`) | Everything a customer can, plus create and edit products, manage stock, view all orders |
+| Who               | Can do                                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Guest             | Browse the catalogue and view products                                                                           |
+| Customer (`USER`) | Everything a guest can, plus cart, checkout, order history, account page and (Phase 7) subscriptions and reviews |
+| Admin (`ADMIN`)   | Everything a customer can, plus create, edit and hide products, manage stock, view all orders                    |
 
 ### Not in scope (for now)
 
-- A real payment gateway (see Open decisions)
+- A real payment gateway (checkout uses a synchronous mock card check; see Decisions)
 - Multiple currencies, international shipping
 - Pack sizes other than 100 g and 250 g
-- Reviews, wishlists, coupons (candidates for "Beyond the minimum")
+- Wishlists, coupons
 
-## 2. Tech stack
+## 2. Required features
 
-| Layer | Choice |
-| --- | --- |
-| Framework | Next.js (latest stable), App Router, Server Components, TypeScript strict |
-| Styling | Tailwind CSS with theme colours: cream background, deep brown text, green accent (tea), amber accent (coffee) |
-| Database | PostgreSQL on Neon: `brewbazaar` (prod) and `brewbazaar_test` (tests) |
-| ORM | Prisma, with committed migrations; CHECK constraints in hand-written SQL migrations |
-| Validation | Zod, shared by server code and forms |
-| Auth (Phase 2) | Email + password, bcryptjs (cost 10), roles `USER` / `ADMIN` |
-| Unit and integration tests | Vitest + @vitest/coverage-v8 |
-| E2E tests | Playwright (Chromium) |
-| Benchmarks | autocannon (latency), Lighthouse CI, seed-idempotency script |
-| Hosting | Vercel (app) + Neon (database) |
-| CI | GitHub Actions: lint, typecheck, unit tests, build |
+Everything below comes from `docs/BRIEF.md`; brief wording is quoted as written. Each item names the phase that builds it and the tests that prove it.
 
-## 3. Architecture
+### 8 core features
+
+| #   | Core feature (brief)                         | Phase                  | Tests                                                                                                                           |
+| --- | -------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Sign up and log in                           | 2                      | E2E: sign up, log out, log back in. Integration: a duplicate email and a wrong password are rejected                            |
+| 2   | Product list that comes from your database   | 1 (step 1.5)           | Integration: `getProducts()` returns 30 products from the test DB. E2E: `/products` shows ≥ 25 product cards                    |
+| 3   | Search or filter                             | 3                      | Integration: each filter and combinations. E2E: search and filters update the URL and the results                               |
+| 4   | Product page                                 | 3 (placeholder in 1.5) | E2E: the product page shows type, origin, taste notes, roast (coffee), size selector, grind selector (coffee) and brewing guide |
+| 5   | Cart, saved in the database for each user    | 4                      | Integration: cart lines are stored per user. E2E: the cart survives logging out and back in                                     |
+| 6   | Checkout with a fake payment (no real money) | 4                      | E2E: `4242 4242 4242 4242` succeeds; `4000 0000 0000 0002` is declined. Integration: checkout with an empty cart is blocked     |
+| 7   | Order history for the user                   | 4                      | E2E: a new order appears in history. Integration: another user's order returns 404                                              |
+| 8   | Admin page to add and edit products          | 5                      | E2E: the admin adds a product and it appears on the store; the admin edits a price and the store shows the new price            |
+
+### Also required for BrewBazaar (4)
+
+| #   | Requirement (brief)                                                                                  | Phase                          | Tests                                                                                                                                                                                                   |
+| --- | ---------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Every product shows type, origin and taste notes                                                     | 1 (cards), 3 (product page)    | E2E (1.5): each card shows origin, ≥ 2 taste notes and a Tea/Coffee badge. E2E (3): the product page shows type, origin and taste notes                                                                 |
+| 2   | Coffee has a roast level and a grind (whole bean, filter, espresso) picked before adding to the cart | 1 (schema), 3 (UI), 4 (server) | DB CHECK test (1.2); Zod negative cases (1.4); E2E (3): a coffee page shows its roast level and Add to cart stays disabled until a grind is picked; Integration (4): coffee without a grind returns 400 |
+| 3   | Pack sizes 100 g and 250 g, each with its own price and stock                                        | 1 (schema, seed), 3, 4         | Unit (1.4): exactly 100 g and 250 g, price rules; E2E (3): changing the size changes the price; Integration (4): checkout lowers the stock of the chosen pack only                                      |
+| 4   | Filter by tea or coffee, origin and taste                                                            | 3                              | Integration: `type`, `origin` and `taste` filters. E2E: each filter narrows the results                                                                                                                 |
+
+### Data to start with
+
+| Requirement (brief)                                                                             | Phase        | Tests                                                                             |
+| ----------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------- |
+| At least 25 products, both tea and coffee                                                       | 1 (step 1.3) | Unit (1.4): ≥ 25 products, both types present, unique slugs                       |
+| Each product has: name, type, origin, taste notes, roast (coffee), pack sizes and prices, image | 1 (step 1.3) | Unit (1.4): every seed product passes the Zod schema, and every image file exists |
+
+### 4 "Done when" checks
+
+These are also the E2E test names in Phase 6, word for word.
+
+| #   | Done when (brief)                                        | Phase              | Built and tested in                              |
+| --- | -------------------------------------------------------- | ------------------ | ------------------------------------------------ |
+| 1   | Coffee cannot be added without picking a grind           | 3 (UI), 4 (server) | E2E (3) and Integration (4); full E2E in Phase 6 |
+| 2   | Changing pack size changes the price                     | 3                  | E2E (3); full E2E in Phase 6                     |
+| 3   | A user places an order and the stock for that pack drops | 4                  | Integration (4); full E2E in Phase 6             |
+| 4   | The admin adds a new product and it appears on the store | 5                  | E2E (5); full E2E in Phase 6                     |
+
+### 6 extra ideas
+
+| Idea (brief)                    | Done when (brief)                                                                                                                                                                                                                                                                                                                                                                | Phase                                         | Tests                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------- |
+| Roles and private pages         | Every user has a role, user or admin, saved in the database. Only an admin can open the admin pages or do admin actions, even by typing the admin page address directly. Cart, checkout and order history need a login; a logged-out visitor is sent to the login page. A user cannot see another user's order, even by changing the order id in the URL                         | 2 (built), 4 (order ownership), 7a (verified) | See step 7a                                                                  |
+| Use my location                 | A "Use my location" button fills the city and pincode in the address form from the browser's location                                                                                                                                                                                                                                                                            | 7b                                            | See step 7b                                                                  |
+| AI taste match                  | The user answers 3 questions: strong or light, with milk or black, favourite flavour. AI suggests 2 BrewBazaar products with a brewing tip for each                                                                                                                                                                                                                              | 7d                                            | See step 7d                                                                  |
+| Brewing guide                   | Each product page shows water amount, temperature and steeping time                                                                                                                                                                                                                                                                                                              | 3 (the fields are already in the schema)      | E2E (3): each product page shows water amount, temperature and steeping time |
+| Subscription                    | The user can repeat a product every month. The account page lists active subscriptions                                                                                                                                                                                                                                                                                           | 7e                                            | See step 7e                                                                  |
+| Reviews, ratings and AI summary | Logged-in buyers can rate a product 1 to 5 and write a review. The page shows the average rating and the review count. When a product has 3 or more reviews, AI writes a "Customers say" summary: 2 to 3 sentences plus 3 to 4 short tags such as "Aroma: strong" or "Taste: bitter". It is labelled "AI-generated from customer reviews" and updates when a new review is added | 7c                                            | See step 7c                                                                  |
+
+### Submission
+
+| Item (brief)                                                         | Phase                     | How it's checked                                                                                            |
+| -------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Live URL: public, no passcode, opens in a private (incognito) window | 1 (step 1.7), 8           | Phase 1 and 8 gates: open it in incognito; Vercel Deployment Protection doesn't cover the production domain |
+| GitHub URL: public repo, built from an empty folder                  | Step 0, 8                 | Repo is public; history starts with the first `docs:` commit                                                |
+| CLAUDE.md                                                            | Step 0, 8                 | Reviewed at submission                                                                                      |
+| PLAN.md: the steps, in order, written before prompting               | Step 0, 8                 | First commit; later changes are separate `docs:` commits                                                    |
+| logs/                                                                | Every phase, 8            | Exported after each session; checked for keys and passwords before each push                                |
+| README.md                                                            | 1 (step 1.7, skeleton), 8 | Phase 8 gate: live URL, stack, database, extras, and 8–10 Pass/Fail tests including wrong use               |
+
+**Coverage:** every item in the brief maps to a phase and a test above. Three items are process checks done by hand in the Phase 8 gate, not automated tests: the repo built from an empty folder, PLAN.md written before prompting, and CLAUDE.md.
+
+## 3. Tech stack
+
+| Layer                      | Choice                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Framework                  | Next.js 16 (App Router, Server Components, `cacheComponents` on), TypeScript strict                               |
+| Styling                    | Tailwind CSS 4 with theme colours: cream background, deep brown text, green accent (tea), amber accent (coffee)   |
+| Database                   | PostgreSQL 18 on Neon, region `aws-ap-southeast-1` (Singapore): `brewbazaar` (prod) and `brewbazaar_test` (tests) |
+| ORM                        | Prisma 6, with committed migrations; CHECK constraints in hand-written SQL migrations                             |
+| Validation                 | Zod, shared by server code and forms                                                                              |
+| Auth (Phase 2)             | Email + password, bcryptjs (cost 10), roles `USER` / `ADMIN`                                                      |
+| Unit and integration tests | Vitest + @vitest/coverage-v8                                                                                      |
+| E2E tests                  | Playwright (Chromium)                                                                                             |
+| Benchmarks                 | autocannon (latency), Lighthouse CI, seed-idempotency script                                                      |
+| Hosting                    | Vercel (functions in `sin1`, Singapore) + Neon (database)                                                         |
+| CI                         | GitHub Actions: lint, typecheck, unit tests, build                                                                |
+
+## 4. Architecture
 
 ```
 src/
@@ -54,7 +122,7 @@ tests/
   integration/      Vitest against DATABASE_URL_TEST
   e2e/              Playwright
 public/products/    generated product SVGs (<slug>.svg)
-docs/               phase reports (phase-N-report.md)
+docs/               BRIEF.md (project brief), phase reports (phase-N-report.md)
 logs/               exported Claude Code session logs
 ```
 
@@ -62,129 +130,132 @@ logs/               exported Claude Code session logs
 - Mutations (from Phase 2 on) go through Server Actions or route handlers that validate input with Zod and then call `src/server/*`.
 - When a rule fits in one table, a DB CHECK constraint enforces it. Rules that span tables (grind vs product type, stock decrement, order totals) live in `src/server` and have tests.
 
-## 4. Data model (core)
+## 5. Data model (core)
 
 Conventions:
+
 - Models and fields are camelCase in TypeScript, and tables and columns are snake_case in the DB (`@map` / `@@map`). Table names are singular: `user`, `product`, `product_variant`, `cart`, `cart_item`, `order`, `order_item`.
 - Every `id` is a `String` with `@default(cuid())`.
 - Money is always `Int` paise, in fields named `...Paise`.
 - `createdAt` defaults to `now()`, and `updatedAt` uses `@updatedAt`.
 
+Tables for the Phase 7 extras (reviews, subscriptions) are added by their own migrations in that phase.
+
 ### Enums
 
-| Enum | Values |
-| --- | --- |
-| `Role` | `USER`, `ADMIN` |
-| `ProductType` | `TEA`, `COFFEE` |
-| `RoastLevel` | `LIGHT`, `MEDIUM`, `MEDIUM_DARK`, `DARK` |
-| `Grind` | `WHOLE_BEAN`, `FILTER`, `ESPRESSO` |
-| `OrderStatus` | `PAID`, `FAILED`, `CANCELLED` |
+| Enum          | Values                                   |
+| ------------- | ---------------------------------------- |
+| `Role`        | `USER`, `ADMIN`                          |
+| `ProductType` | `TEA`, `COFFEE`                          |
+| `RoastLevel`  | `LIGHT`, `MEDIUM`, `MEDIUM_DARK`, `DARK` |
+| `Grind`       | `WHOLE_BEAN`, `FILTER`, `ESPRESSO`       |
+| `OrderStatus` | `PAID`, `FAILED`, `CANCELLED`            |
 
 ### User
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| id | String | cuid |
-| email | String | unique; stored lower-cased |
-| passwordHash | String | bcryptjs, cost 10 |
-| name | String? | |
-| role | Role | default `USER` |
-| createdAt, updatedAt | DateTime | |
+| Field                | Type     | Notes                      |
+| -------------------- | -------- | -------------------------- |
+| id                   | String   | cuid                       |
+| email                | String   | unique; stored lower-cased |
+| passwordHash         | String   | bcryptjs, cost 10          |
+| name                 | String?  |                            |
+| role                 | Role     | default `USER`             |
+| createdAt, updatedAt | DateTime |                            |
 
 Relations: `cart` (0..1), `orders` (0..n).
 
 ### Product
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| id | String | cuid |
-| slug | String | unique, kebab-case, stable once published |
-| name | String | |
-| type | ProductType | |
-| origin | String | country, plus region where sensible, e.g. "India, Darjeeling" |
-| description | String | 1–2 sentences |
-| tasteNotes | String[] | 2–6 entries from the controlled vocabulary |
-| roastLevel | RoastLevel? | required for COFFEE, null for TEA (DB CHECK) |
-| imageUrl | String | e.g. `/products/<slug>.svg` |
-| brewWaterMl | Int | water per serving |
-| brewTempC | Int | |
-| brewTimeSec | Int | |
-| isActive | Boolean | default `true`; inactive products are hidden from the shop |
-| createdAt, updatedAt | DateTime | |
+| Field                | Type        | Notes                                                         |
+| -------------------- | ----------- | ------------------------------------------------------------- |
+| id                   | String      | cuid                                                          |
+| slug                 | String      | unique, kebab-case, stable once published                     |
+| name                 | String      |                                                               |
+| type                 | ProductType |                                                               |
+| origin               | String      | country, plus region where sensible, e.g. "India, Darjeeling" |
+| description          | String      | 1–2 sentences                                                 |
+| tasteNotes           | String[]    | 2–6 entries from the controlled vocabulary                    |
+| roastLevel           | RoastLevel? | required for COFFEE, null for TEA (DB CHECK)                  |
+| imageUrl             | String      | e.g. `/products/<slug>.svg`                                   |
+| brewWaterMl          | Int         | water per serving                                             |
+| brewTempC            | Int         |                                                               |
+| brewTimeSec          | Int         |                                                               |
+| isActive             | Boolean     | default `true`; inactive products are hidden from the shop    |
+| createdAt, updatedAt | DateTime    |                                                               |
 
 Indexes: `type`, `origin`, `isActive`. Relations: `variants` (1..n).
 
 ### ProductVariant
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| id | String | cuid |
-| productId | String | FK to Product, `onDelete: Cascade` |
-| sizeGrams | Int | 100 or 250 (DB CHECK) |
-| pricePaise | Int | > 0 (DB CHECK) |
-| stock | Int | >= 0 (DB CHECK) |
+| Field      | Type   | Notes                              |
+| ---------- | ------ | ---------------------------------- |
+| id         | String | cuid                               |
+| productId  | String | FK to Product, `onDelete: Cascade` |
+| sizeGrams  | Int    | 100 or 250 (DB CHECK)              |
+| pricePaise | Int    | > 0 (DB CHECK)                     |
+| stock      | Int    | >= 0 (DB CHECK)                    |
 
 Unique: `(productId, sizeGrams)`.
 
 ### Cart
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| id | String | cuid |
-| userId | String | unique (one cart per user), FK to User, `onDelete: Cascade` |
-| createdAt, updatedAt | DateTime | |
+| Field                | Type     | Notes                                                       |
+| -------------------- | -------- | ----------------------------------------------------------- |
+| id                   | String   | cuid                                                        |
+| userId               | String   | unique (one cart per user), FK to User, `onDelete: Cascade` |
+| createdAt, updatedAt | DateTime |                                                             |
 
 ### CartItem
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| id | String | cuid |
-| cartId | String | FK to Cart, `onDelete: Cascade` |
-| variantId | String | FK to ProductVariant, `onDelete: Cascade` |
-| grind | Grind? | required for coffee, null for tea (service layer) |
-| quantity | Int | > 0 (DB CHECK) |
+| Field     | Type   | Notes                                             |
+| --------- | ------ | ------------------------------------------------- |
+| id        | String | cuid                                              |
+| cartId    | String | FK to Cart, `onDelete: Cascade`                   |
+| variantId | String | FK to ProductVariant, `onDelete: Cascade`         |
+| grind     | Grind? | required for coffee, null for tea (service layer) |
+| quantity  | Int    | > 0 (DB CHECK)                                    |
 
-Unique: `(cartId, variantId, grind)`. See Open decision 2 about NULL grind.
+Unique: `(cartId, variantId, grind)`. See Decisions, item 2, about NULL grind.
 
 ### Order
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| id | String | cuid |
-| userId | String | FK to User (orders are kept: `onDelete: Restrict`) |
-| status | OrderStatus | set explicitly at checkout |
-| totalPaise | Int | computed on the server from DB prices |
-| fullName, phone, line1, city, state, pincode | String | shipping address |
-| line2 | String? | |
-| paymentRef | String? | reference from the (mock) payment step |
-| idempotencyKey | String | unique; a repeated checkout returns the existing order |
-| createdAt | DateTime | |
+| Field                                        | Type        | Notes                                                  |
+| -------------------------------------------- | ----------- | ------------------------------------------------------ |
+| id                                           | String      | cuid                                                   |
+| userId                                       | String      | FK to User (orders are kept: `onDelete: Restrict`)     |
+| status                                       | OrderStatus | set explicitly at checkout                             |
+| totalPaise                                   | Int         | computed on the server from DB prices                  |
+| fullName, phone, line1, city, state, pincode | String      | shipping address                                       |
+| line2                                        | String?     |                                                        |
+| paymentRef                                   | String?     | reference from the mock payment step                   |
+| idempotencyKey                               | String      | unique; a repeated checkout returns the existing order |
+| createdAt                                    | DateTime    |                                                        |
 
 Index: `userId`.
 
 ### OrderItem
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| id | String | cuid |
-| orderId | String | FK to Order, `onDelete: Cascade` |
-| variantId | String? | FK to ProductVariant, `onDelete: SetNull` |
-| productName | String | snapshot |
-| sizeGrams | Int | snapshot |
-| grind | Grind? | snapshot |
-| unitPricePaise | Int | snapshot |
-| quantity | Int | > 0 (DB CHECK) |
+| Field          | Type    | Notes                                     |
+| -------------- | ------- | ----------------------------------------- |
+| id             | String  | cuid                                      |
+| orderId        | String  | FK to Order, `onDelete: Cascade`          |
+| variantId      | String? | FK to ProductVariant, `onDelete: SetNull` |
+| productName    | String  | snapshot                                  |
+| sizeGrams      | Int     | snapshot                                  |
+| grind          | Grind?  | snapshot                                  |
+| unitPricePaise | Int     | snapshot                                  |
+| quantity       | Int     | > 0 (DB CHECK)                            |
 
 The snapshot fields mean order history still renders after a product is edited or deleted.
 
 ### Database CHECK constraints (separate SQL migration after `init`)
 
-| Table | Constraint |
-| --- | --- |
-| product | `(type = 'TEA' AND roast_level IS NULL) OR (type = 'COFFEE' AND roast_level IS NOT NULL)` |
-| product_variant | `stock >= 0`, `price_paise > 0`, `size_grams IN (100, 250)` |
-| cart_item | `quantity > 0` |
-| order_item | `quantity > 0` |
+| Table           | Constraint                                                                                |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| product         | `(type = 'TEA' AND roast_level IS NULL) OR (type = 'COFFEE' AND roast_level IS NOT NULL)` |
+| product_variant | `stock >= 0`, `price_paise > 0`, `size_grams IN (100, 250)`                               |
+| cart_item       | `quantity > 0`                                                                            |
+| order_item      | `quantity > 0`                                                                            |
 
 ### Rules enforced in `src/server` (they span tables)
 
@@ -200,23 +271,30 @@ The snapshot fields mean order history still renders after a product is edited o
 - **Brew guide ranges**: water 50–1000 ml, temperature 60–100 °C, time 30–600 s. Typical values: green tea 80 °C / 120 s; black tea 95 °C / 240 s; herbal 100 °C / 300 s; filter coffee 93 °C / 240 s; 200–250 ml per serving.
 - **Pricing**: the 100 g price is ₹199–₹899 in the seed data. The 250 g price must be more than the 100 g price and less than 2.5× it.
 
-## 5. Phases
+## 6. Phases
 
-Each phase ends with an exit gate, and the next phase starts only after every box is ticked. Session logs are exported to `logs/NN-phaseN-<topic>.md` after each session.
+Each phase has a test suite and ends with a gate that includes at least one benchmark. The next phase starts only after every box is ticked, and earlier gates must stay green. Session logs are exported to `logs/NN-phaseN-<topic>.md` after each session.
 
 ### Phase 1: Foundation, data model, seed, read-only catalogue, deploy
 
 **Goal:** a deployed public site where `/products` lists 30 teas and coffees from Postgres, with the full core schema in place and CI running.
 
-| Step | Scope |
-| --- | --- |
-| 1.1 | Scaffold Next.js and tooling (Prettier, Vitest, Playwright, Zod, Prisma, tsx), CI workflow, landing page, `formatPrice` + tests |
-| 1.2 | Prisma schema (full core model), `init` migration, CHECK-constraints migration, `src/lib/db.ts`; apply to prod and test DBs |
-| 1.3 | Seed data: 15 teas + 15 coffees in `prisma/seed-data/products.ts`, idempotent `prisma/seed.ts`, admin user from env, generated SVG images |
-| 1.4 | Zod product schema, unit tests (including negative cases), integration test for `getProducts()` against the test DB |
-| 1.5 | `/products` grid, placeholder `/products/[slug]`, `loading.tsx`, empty state, `/api/health`, Playwright E2E |
-| 1.6 | Benchmarks (latency, Lighthouse, seed idempotency) and `docs/phase-1-report.md` with real numbers |
-| 1.7 | Vercel + Neon deployment (`vercel-build`, `DIRECT_URL`), README skeleton, production verification |
+| Step | Scope                                                                                                                                     |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1  | Scaffold Next.js and tooling (Prettier, Vitest, Playwright, Zod, Prisma, tsx), CI workflow, landing page, `formatPrice` + tests           |
+| 1.2  | Prisma schema (full core model), `init` migration, CHECK-constraints migration, `src/lib/db.ts`; apply to prod and test DBs               |
+| 1.3  | Seed data: 15 teas + 15 coffees in `prisma/seed-data/products.ts`, idempotent `prisma/seed.ts`, admin user from env, generated SVG images |
+| 1.4  | Zod product schema, unit tests (including negative cases), integration test for `getProducts()` against the test DB                       |
+| 1.5  | `/products` grid, placeholder `/products/[slug]`, `loading.tsx`, empty state, `/api/health`, Playwright E2E                               |
+| 1.6  | Benchmarks (latency, Lighthouse, seed idempotency) and `docs/phase-1-report.md` with real numbers                                         |
+| 1.7  | Vercel + Neon deployment (`vercel-build`, `DIRECT_URL`), README skeleton, production verification                                         |
+
+**Implementation notes**
+
+- **1.2:** the cart unique index `(cart_id, variant_id, grind)` uses `NULLS NOT DISTINCT` (Postgres 18), set in the SQL constraints migration, so two tea lines for the same variant can't exist. Afterwards, prove there's no schema drift: `prisma migrate dev --create-only` must produce an empty migration (delete it after). If `migrate dev` can't create a shadow database on Neon, stop and ask.
+- **1.4:** `npm test` runs unit tests only (`src/**`). `npm run test:integration` runs `tests/integration/**` with `DATABASE_URL_TEST`. CI runs unit tests only.
+- **1.5:** with `cacheComponents` on, cache with `"use cache"` + `cacheLife`, not `export const revalidate`. Wrap uncached DB reads in `<Suspense>`, and tag cached reads so admin saves in Phase 5 can call `revalidateTag` / `updateTag`. Check the bundled Next.js docs (`node_modules/next/dist/docs/`) first.
+- **1.7:** set the Vercel function region to `sin1` to match Neon (`aws-ap-southeast-1`). The brief requires a live URL that's public with no passcode, so use the production domain and check that Vercel Deployment Protection doesn't cover it.
 
 **Exit gate**
 
@@ -232,50 +310,240 @@ Each phase ends with an exit gate, and the next phase starts only after every bo
 - [ ] Session logs exported to `logs/`, checked for secrets, committed
 - [ ] `.env` is not in git (`git ls-files | grep .env` shows only `.env.example`)
 
-### Phase 2: Auth, roles, route protection
+### Phase 2: Auth and roles
 
-Sign-up, log-in and log-out with email and password; `USER` and `ADMIN` roles; server-side protection for account and admin routes. Detailed steps will come with the Phase 2 prompts.
+**Goal:** people can sign up, log in and log out; roles live in the DB, and every guard runs on the server.
 
-### Phases 3–5 (outline, to be replaced with the real scope when those prompts arrive)
+**Scope**
 
-- **Phase 3, product detail and browsing:** full `/products/[slug]` page with a size picker, a grind picker for coffee, stock state and the brew guide; catalogue filters (type, origin, taste notes, roast).
-- **Phase 4, cart, checkout, orders:** cart lines with grind rules, checkout with address, idempotent order creation, stock decrement, order history.
-- **Phase 5, admin:** product create and edit (reusing `src/lib/validation/product.ts`), stock edits, activate and deactivate, order list; edits call `revalidatePath`.
-- **Later, beyond the minimum:** to be decided.
+- Sign-up, log-in and log-out with email and password (bcryptjs, cost 10). The role is stored on `User`: `USER` by default, `ADMIN` from the seed.
+- Server-side guards: logged-out users are redirected to the login page from `/cart`, `/checkout`, `/orders` and `/account` (the account page is needed for subscriptions in 7e); non-admins are blocked from `/admin` pages and from admin APIs.
 
-## 6. Quality targets
+**Tests**
 
-| Area | Target | Measured by |
-| --- | --- | --- |
-| Build health | lint, typecheck, build: 0 errors; CI green | `npm run lint`, `typecheck`, `build`; GitHub Actions |
-| Catalogue latency | production `/products` p95 < 600 ms | `npm run bench:latency` |
-| Lighthouse `/products` (mobile) | Performance ≥ 85, Accessibility ≥ 90 | `npm run bench:lighthouse` |
-| Seed | idempotent, < 15 s per run | `npm run bench:seed` |
-| Tests | unit, integration and E2E green; E2E also passes against the live URL | `npm test`, `test:integration`, `test:e2e` |
+- Unit: sign-up and log-in schemas (bad email, short password, missing fields).
+- Integration: sign-up creates a `USER`; a duplicate email is rejected; a wrong password is rejected; a `USER` session calling an admin API is rejected.
+- E2E: sign up, log out, log back in; logged-out visits to `/cart`, `/checkout`, `/orders` and `/account` redirect to the login page; a `USER` can't open `/admin`.
 
-## 7. Testing strategy
+**Gate**
 
-- **Unit** (Vitest, `src/**/*.test.ts`): pure helpers, Zod schemas with negative cases for every rule, and seed-data validity.
-- **Integration** (Vitest, `tests/integration/**/*.test.ts`): runs only against `DATABASE_URL_TEST`; `migrate deploy` and seed in `beforeAll`.
-- **E2E** (Playwright, `tests/e2e`): user journeys; selects elements by `data-testid` or accessible role; targets `PLAYWRIGHT_BASE_URL` when it's set.
+- [ ] Login p95 < 500 ms (`bench:latency` against the login endpoint)
+- [ ] `passwordHash` never appears in a response: a test checks auth and account responses for the field name and for bcrypt hashes
+- [ ] All tests above pass; CI green
+
+### Phase 3: Catalogue search, filters and product page
+
+**Goal:** shoppers find products by search and filters, and the product page lets them choose exactly what to buy.
+
+**Scope**
+
+- Search (`q`) and filters (`type`, `origin`, `taste`, `roast`) live in the URL query string, so results can be shared and survive a reload.
+- Product page `/products/[slug]`: type, origin, taste notes and roast level (coffee); pack-size selector (100 g / 250 g) that changes the price; grind selector for coffee, with Add to cart disabled until a grind is picked.
+- Brewing guide on every product page: water amount, temperature and steeping time. This is the brief's "Brewing guide" extra idea, built here because the fields are already in the schema.
+
+**Tests**
+
+- Unit: parsing of search params with Zod, including invalid values.
+- Integration: each filter, and combinations of filters, return the right products from the test DB.
+- E2E: searching and filtering update the URL and the results; a reload keeps them; the product page shows type, origin and taste notes, and a coffee page shows its roast level; changing the size changes the price; coffee's Add to cart stays disabled until a grind is picked; tea has no grind selector; each product page shows water amount, temperature and steeping time.
+
+**Gate**
+
+- [ ] Filter p95 < 300 ms with 1,000 synthetic products (generated into the test DB; measured against a local production build)
+- [ ] All tests above pass; CI green
+
+### Phase 4: Cart, checkout and orders
+
+**Goal:** a logged-in shopper can buy, stock stays correct under load, and order history is private.
+
+**Scope**
+
+- Cart stored in the DB, one per user.
+- The server rejects a coffee line without a grind with 400 (and a tea line with a grind).
+- Checkout with an address and a fake card: `4242 4242 4242 4242` succeeds (order `PAID`); `4000 0000 0000 0002` is declined (order `FAILED`, stock unchanged).
+- Stock is decremented atomically in the same transaction as the order. An idempotency key makes a double submit create only one order.
+- Order history with an ownership check: opening another user's order returns 404.
+
+**Tests**
+
+- Unit: card-number check; cart-line rules.
+- Integration: coffee without a grind returns 400; checkout with an empty cart is blocked; a successful checkout lowers the stock of the chosen pack only and empties the cart; a declined card leaves stock and cart unchanged; the same idempotency key twice creates one order; another user's order returns 404.
+- E2E: the cart survives logging out and back in; add to cart, check out with 4242…, and see the order in history; checking out with 4000…0002 shows a decline message.
+
+**Gate**
+
+- [ ] 20 parallel checkouts against a variant with stock 5 produce exactly 5 `PAID` orders; stock ends at 0 and is never negative
+- [ ] All tests above pass; CI green
+
+### Phase 5: Admin
+
+**Goal:** admins manage the catalogue and see orders, and changes reach the store quickly.
+
+**Scope**
+
+- Create and edit products (teas and coffees), with the form validated by `src/lib/validation/product.ts`.
+- Products list showing stock per pack, so stock changes can be seen (also used by the Phase 6 stock check).
+- Hide and unhide products (`isActive`).
+- List all orders.
+- Saving revalidates the store's cached pages (`revalidateTag` / `updateTag`; see the step 1.5 note).
+
+**Tests**
+
+- Unit: admin form validation (reuses the product schema's negative cases).
+- Integration: create, edit and hide through the admin service; non-admin calls are rejected.
+- E2E: an admin creates a product and it shows on `/products`; editing a price shows the new price on the store; hiding a product removes it; the orders list shows orders.
+
+**Gate**
+
+- [ ] A new product is visible on the store within 5 s of saving (measured against the live URL)
+- [ ] All tests above pass; CI green
+
+### Phase 6: Hardening
+
+**Goal:** everything required works on the live site, end to end.
+
+**Scope**
+
+- A full E2E suite run against the live URL, covering:
+  - The 4 "Done when" checks, with these test names (word for word from the brief):
+    - `Coffee cannot be added without picking a grind`
+    - `Changing pack size changes the price`
+    - `A user places an order and the stock for that pack drops`
+    - `The admin adds a new product and it appears on the store`
+  - The 8 core features: sign up and log in; product list from the database; search or filter; product page; cart saved per user; checkout with fake payment; order history; admin add and edit.
+- Tests that place orders on the live site use a dedicated test account and a test product created by the admin test, so they don't drain real stock. The test product is hidden afterwards.
+- Lighthouse on key pages: `/`, `/products`, a tea product page and a coffee product page.
+- Fix whatever fails; re-run every earlier benchmark.
+
+**Gate**
+
+- [ ] Full E2E suite green against the live URL
+- [ ] Lighthouse Performance ≥ 85 and Accessibility ≥ 90 on every key page
+- [ ] Every earlier phase gate re-checked against the live URL
+
+### Phase 7: Extras
+
+**Goal:** the extra ideas from the brief, each built and tested as its own step. Five of the six ideas are built here. The sixth, **Brewing guide**, is built in Phase 3 because its fields are already in the schema, and its test is in the Phase 3 E2E suite.
+
+New tables (for example reviews and subscriptions) come as new migrations. AI calls run only on the server, and tests replace the model with a stub. Open questions for this phase are in Decisions, item 6.
+
+#### 7a: Roles and private pages (verification)
+
+**Done when (brief):** Every user has a role, user or admin, saved in the database. Only an admin can open the admin pages or do admin actions, even by typing the admin page address directly. Cart, checkout and order history need a login; a logged-out visitor is sent to the login page. A user cannot see another user's order, even by changing the order id in the URL
+
+**Scope:** built in Phases 2 and 4; this step adds a dedicated test suite that proves every clause.
+
+**Tests**
+
+- Integration: every user row has a role, and sign-up stores `USER`; each admin action called with a `USER` session is rejected.
+- E2E: a `USER` typing an admin page address directly is blocked; logged-out visits to the cart, checkout and order history are sent to the login page; changing the order id in the URL to another user's order shows 404.
+
+#### 7b: Use my location
+
+**Done when (brief):** A "Use my location" button fills the city and pincode in the address form from the browser's location
+
+**Scope:** a "Use my location" button on the checkout address form. It reads the browser's geolocation, turns the coordinates into a city and pincode with a reverse-geocoding service, and fills both fields, which stay editable. If permission is denied or the lookup fails, the form shows a message and keeps what the user typed.
+
+**Tests**
+
+- Unit: mapping a reverse-geocoding response to city and a 6-digit pincode.
+- E2E (Playwright with mocked geolocation and a stubbed geocoding response): clicking the button fills city and pincode; denying permission shows a message and leaves the fields unchanged.
+
+#### 7c: Reviews, ratings and AI summary
+
+**Done when (brief):** Logged-in buyers can rate a product 1 to 5 and write a review. The page shows the average rating and the review count. When a product has 3 or more reviews, AI writes a "Customers say" summary: 2 to 3 sentences plus 3 to 4 short tags such as "Aroma: strong" or "Taste: bitter". It is labelled "AI-generated from customer reviews" and updates when a new review is added
+
+**Scope:** logged-in buyers rate a product 1–5 and write a review (one review per user per product). The product page shows the average rating and review count. At 3 or more reviews, the server generates a "Customers say" summary (2–3 sentences plus 3–4 short tags), stores it, shows it labelled "AI-generated from customer reviews", and regenerates it when a new review is added.
+
+**Tests**
+
+- Unit: ratings 0 and 6 are rejected; the summary output is validated (2–3 sentences, 3–4 tags).
+- Integration (stubbed AI): a logged-out user or a non-buyer can't review; average and count are correct; no summary at 2 reviews; a summary appears at 3; it regenerates when a 4th review is added.
+- E2E: a buyer leaves a review and the average and count update; the summary shows the label "AI-generated from customer reviews".
+
+#### 7d: AI taste match
+
+**Done when (brief):** The user answers 3 questions: strong or light, with milk or black, favourite flavour. AI suggests 2 BrewBazaar products with a brewing tip for each
+
+**Scope:** a short quiz with the 3 questions. The server sends the answers and the active, in-stock catalogue to the AI, and checks the reply: exactly 2 suggestions, each a real, active, in-stock BrewBazaar product, each with a brewing tip. A reply that names an unknown or out-of-stock product is rejected or retried.
+
+**Tests**
+
+- Unit: quiz answers schema.
+- Integration (stubbed AI): exactly 2 suggestions, both real, active and in stock, each with a tip; a stub reply naming an unknown product is rejected.
+- E2E: answering the 3 questions shows 2 product suggestions, each linking to its product page and showing a brewing tip.
+
+#### 7e: Subscription
+
+**Done when (brief):** The user can repeat a product every month. The account page lists active subscriptions
+
+**Scope:** a logged-in user subscribes from the product page to a pack (and a grind, for coffee) every month. `/account` lists active subscriptions, and the user can cancel one.
+
+**Tests**
+
+- Integration: a coffee subscription without a grind is rejected; users see only their own subscriptions; a cancelled subscription is no longer listed as active.
+- E2E: subscribing shows the subscription on `/account`; a logged-out visit to `/account` goes to the login page.
+
+**Gate**
+
+- [ ] Every 7a–7e test above passes, locally and against the live URL
+- [ ] All earlier tests still pass; CI green
+
+### Phase 8: Submission
+
+**Goal:** a complete, honest submission.
+
+**Scope**
+
+- README: live URL, tech stack, database, extras, and a test list of 8–10 items marked Pass/Fail, including wrong-use cases (for example coffee without a grind, a declined card, opening another user's order).
+- Session logs in `logs/` scrubbed of secrets.
+
+**Gate**
+
+- [ ] README complete; every test-list item marked Pass/Fail from a real run
+- [ ] `logs/` checked for secrets (connection strings, keys, passwords) and clean
+- [ ] CI green; the live URL works in an incognito window
+
+## 7. Quality targets
+
+Phase-specific gates are listed with each phase. These apply throughout:
+
+| Area                            | Target                                                                | Measured by                                          |
+| ------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
+| Build health                    | lint, typecheck, build: 0 errors; CI green                            | `npm run lint`, `typecheck`, `build`; GitHub Actions |
+| Catalogue latency               | production `/products` p95 < 600 ms                                   | `npm run bench:latency`                              |
+| Lighthouse `/products` (mobile) | Performance ≥ 85, Accessibility ≥ 90                                  | `npm run bench:lighthouse`                           |
+| Seed                            | idempotent, < 15 s per run                                            | `npm run bench:seed`                                 |
+| Tests                           | unit, integration and E2E green; E2E also passes against the live URL | `npm test`, `test:integration`, `test:e2e`           |
+
+## 8. Testing strategy
+
+- **Unit** (`npm test`, runs in CI; Vitest, `src/**/*.test.ts`): pure helpers, Zod schemas with negative cases for every rule, and seed-data validity.
+- **Integration** (`npm run test:integration`, local only; Vitest, `tests/integration/**/*.test.ts`): runs only against `DATABASE_URL_TEST`; `migrate deploy` and seed in `beforeAll`.
+- **E2E** (`npm run test:e2e`; Playwright, `tests/e2e`): user journeys; selects elements by `data-testid` or accessible role; targets `PLAYWRIGHT_BASE_URL` when it's set.
 - **Benchmarks**: re-run every phase, with results in `docs/phase-N-report.md`.
 
-## 8. Environments and deployment
+## 9. Environments and deployment
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | App runtime database (Neon pooled connection string in production) |
-| `DIRECT_URL` | Direct (non-pooled) connection for migrations (from step 1.7) |
-| `DATABASE_URL_TEST` | Test database for integration tests |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Seed the admin user (only when both are set) |
-| `PLAYWRIGHT_BASE_URL`, `LHCI_URL` | Point E2E tests and Lighthouse at a deployed URL |
+| Variable                          | Purpose                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `DATABASE_URL`                    | App runtime database (Neon pooled connection string in production) |
+| `DIRECT_URL`                      | Direct (non-pooled) connection for migrations (from step 1.7)      |
+| `DATABASE_URL_TEST`               | Test database for integration tests                                |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`   | Seed the admin user (only when both are set)                       |
+| `PLAYWRIGHT_BASE_URL`, `LHCI_URL` | Point E2E tests and Lighthouse at a deployed URL                   |
 
-Vercel builds with `vercel-build` (`prisma generate && prisma migrate deploy && next build`). Production is seeded once from a developer machine. `.env` is never committed; `.env.example` lists every variable with placeholder values.
+Vercel builds with `vercel-build` (`prisma generate && prisma migrate deploy && next build`), and its functions run in `sin1` (Singapore), next to the Neon database. Production is seeded once from a developer machine. `.env` is never committed; `.env.example` lists every variable with placeholder values.
 
-## 9. Open decisions
+## 10. Decisions
 
-1. **Prisma major version.** Prisma 7 moves datasource URLs and seed config into `prisma.config.ts` and needs a driver adapter. The phase prompts assume Prisma 6-style config (`url` / `directUrl` in `schema.prisma`, `prisma.seed` in `package.json`). Decide in step 1.1: pin Prisma 6, or adapt the prompts to Prisma 7.
-2. **Cart uniqueness when grind is NULL.** Postgres treats NULLs as distinct, so `@@unique([cartId, variantId, grind])` won't stop two lines for the same tea variant. Options: the cart service merges lines (always needed anyway), and/or `NULLS NOT DISTINCT` on that index in the constraints migration (Postgres 15+). Decide in step 1.2.
-3. **Payment.** `OrderStatus` has no `PENDING`, which suggests a mocked synchronous payment step at checkout. Confirm before Phase 4.
-4. **Auth implementation** (Auth.js credentials or hand-rolled sessions). Decide in Phase 2.
-5. **Guest carts.** `Cart` belongs to a user, so guests must log in before adding to the cart unless we add a cookie cart later. Confirm before Phase 4.
+1. **Prisma major version: decided, Prisma 6.** The project pins Prisma 6 (6.19.x) so the phase prompts work as written: `url` / `directUrl` in `schema.prisma` and the seed command in `package.json` (`prisma.seed`). Moving to Prisma 7 (`prisma.config.ts`, driver adapters) is out of scope.
+2. **Cart uniqueness when grind is NULL: planned for step 1.2.** Postgres treats NULLs as distinct by default, so `@@unique([cartId, variantId, grind])` alone wouldn't stop two lines for the same tea variant. Plan: `NULLS NOT DISTINCT` on that index in the constraints migration (see the step 1.2 note), and the cart service merges lines. Mark as decided once 1.2 shows no schema drift.
+3. **Payment: decided, synchronous mock.** There's no gateway, no webhook and no `PENDING` status. Checkout checks the card number on the server within the same request: `4242 4242 4242 4242` succeeds and the order is `PAID`; `4000 0000 0000 0002` is declined and the order is `FAILED`, with stock unchanged.
+4. **Auth implementation** (Auth.js credentials or hand-rolled sessions): open. Decide in Phase 2.
+5. **Guest carts:** open. `Cart` belongs to a user, and Phase 2 redirects logged-out users away from `/cart`, so guests log in before adding to the cart unless we add a cookie cart later.
+6. **Phase 7 questions:** open. Decide at the start of Phase 7.
+   - AI provider and model for 7c and 7d.
+   - Reverse-geocoding service for 7b. The coordinates leave the browser, so the privacy trade-off matters.
+   - Who counts as a "buyer" for 7c. The plan assumes a user with a `PAID` order that contains the product.
+   - Whether 7e only records and lists subscriptions, or also creates an order every month automatically (for example with Vercel Cron).
