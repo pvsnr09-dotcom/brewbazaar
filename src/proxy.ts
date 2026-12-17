@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { productSlugFromPath } from "@/lib/product-path";
 import { isProductVisible } from "@/server/products";
 
 /**
@@ -7,19 +8,22 @@ import { isProductVisible } from "@/server/products";
  * unknown or hidden slugs with a real 404, check the slug here, before rendering starts, as the
  * Next.js docs recommend (loading.js → "Status codes"). It is one indexed lookup per product-page
  * request; link prefetches with Partial Prefetching fetch one App Shell per route, not per link.
+ *
+ * Phase 2 will extend this proxy (and its matcher) with optimistic auth redirects for /cart,
+ * /checkout, /orders, /account and /admin. Those are only a first line: the real authorisation
+ * checks stay on the server in each page, action and route handler.
  */
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Matches no route, so Next.js renders app/not-found.tsx with status 404.
 const NOT_FOUND_PATH = "/_product-not-found";
 
 export async function proxy(request: NextRequest) {
-  const slug = request.nextUrl.pathname.split("/")[2] ?? "";
+  const slug = productSlugFromPath(request.nextUrl.pathname);
 
   let visible: boolean;
   try {
-    visible = SLUG_PATTERN.test(slug) && (await isProductVisible(slug));
+    visible = slug !== null && (await isProductVisible(slug));
   } catch {
-    // Database unreachable: let the page render and handle it rather than failing here.
+    // Fail open: if the database is unreachable, let the page render and handle it.
     return NextResponse.next();
   }
 
