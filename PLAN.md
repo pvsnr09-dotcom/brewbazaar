@@ -4,6 +4,8 @@
 
 This file says **what** we're building and in what order. `CLAUDE.md` says **how** to work on it. The full project brief is in `docs/BRIEF.md`.
 
+> **Plan history.** The first version of this plan was committed before any code (`9cc4869`). It was then aligned with the full brief (`51b3ea0`) before any feature work. Later changes are recorded in the commit log.
+
 ## 1. Product
 
 BrewBazaar is an online shop for loose-leaf tea and coffee that sells in India (prices in INR). Shoppers browse about 30 teas and coffees, choose by taste notes, origin and roast, pick a size (and a grind for coffee), add items to a cart and check out. Admins manage the catalogue, stock and orders.
@@ -425,7 +427,7 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 
 **Goal:** the extra ideas from the brief, each built and tested as its own step. Five of the six ideas are built here. The sixth, **Brewing guide**, is built in Phase 3 because its fields are already in the schema, and its test is in the Phase 3 E2E suite.
 
-New tables (for example reviews and subscriptions) come as new migrations. AI calls run only on the server, and tests replace the model with a stub. Open questions for this phase are in Decisions, item 6.
+New tables (for example reviews and subscriptions) come as new migrations. AI features (7c, 7d) use the Anthropic API from the server only: the model name comes from `AI_MODEL` and the key from `ANTHROPIC_API_KEY`, and neither ever reaches client code or logs. Tests replace the model with a stub. See Decisions, items 6 and 7.
 
 #### 7a: Roles and private pages (verification)
 
@@ -442,12 +444,17 @@ New tables (for example reviews and subscriptions) come as new migrations. AI ca
 
 **Done when (brief):** A "Use my location" button fills the city and pincode in the address form from the browser's location
 
-**Scope:** a "Use my location" button on the checkout address form. It reads the browser's geolocation, turns the coordinates into a city and pincode with a reverse-geocoding service, and fills both fields, which stay editable. If permission is denied or the lookup fails, the form shows a message and keeps what the user typed.
+**Scope:** a "Use my location" button on the checkout address form. It reads the browser's geolocation and sends the coordinates to our own server route. That route calls OpenStreetMap Nominatim reverse geocoding (free, no key) with a proper User-Agent identifying BrewBazaar, stays within Nominatim's usage policy (at most 1 request per second, "© OpenStreetMap contributors" attribution), and returns the city and pincode. The button fills both fields, which stay editable. Manual entry always works:
+
+- If permission is denied, the form shows a message and keeps what the user typed.
+- If Nominatim has no postcode, only the city is filled and the user is asked to type the pincode.
+- If the lookup fails, the form shows a message and nothing is overwritten.
 
 **Tests**
 
-- Unit: mapping a reverse-geocoding response to city and a 6-digit pincode.
-- E2E (Playwright with mocked geolocation and a stubbed geocoding response): clicking the button fills city and pincode; denying permission shows a message and leaves the fields unchanged.
+- Unit: mapping a Nominatim response to city and a 6-digit pincode, including a response with no postcode.
+- Integration (Nominatim mocked): the server route sends the User-Agent header and handles a missing postcode and an upstream error.
+- E2E (Playwright with mocked geolocation and a stubbed route response): clicking the button fills city and pincode; denying permission shows a message and leaves the fields unchanged; with no postcode, the city is filled and the pincode stays editable and empty; typing an address by hand always works.
 
 #### 7c: Reviews, ratings and AI summary
 
@@ -477,11 +484,24 @@ New tables (for example reviews and subscriptions) come as new migrations. AI ca
 
 **Done when (brief):** The user can repeat a product every month. The account page lists active subscriptions
 
-**Scope:** a logged-in user subscribes from the product page to a pack (and a grind, for coffee) every month. `/account` lists active subscriptions, and the user can cancel one.
+**Scope:**
+
+- A logged-in user subscribes from the product page to a pack (and a grind, for coffee) every month. The subscription stores the shipping address.
+- `/account` lists active subscriptions, and the user can cancel one.
+- Real monthly orders: a Vercel Cron job calls a protected route, which returns 401 unless the request carries `Authorization: Bearer $CRON_SECRET`. For each active subscription that is due, the route creates a `PAID` order using the mock payment and drops stock in the same transaction, just like checkout.
+- The cron run is idempotent per subscription per month: the order's `idempotencyKey` is `subscription:<id>:<YYYY-MM>`, so running twice in a month creates no second order.
+- If the pack is out of stock, that month is skipped and marked as skipped on the subscription; no order is created and stock isn't touched.
 
 **Tests**
 
 - Integration: a coffee subscription without a grind is rejected; users see only their own subscriptions; a cancelled subscription is no longer listed as active.
+- Integration with a mocked date:
+  - the cron route without the secret returns 401
+  - a due subscription gets one `PAID` order and stock drops
+  - a second run in the same month creates nothing
+  - the next month creates a new order
+  - an out-of-stock pack is skipped and marked, and stock stays ≥ 0
+  - cancelled subscriptions are ignored
 - E2E: subscribing shows the subscription on `/account`; a logged-out visit to `/account` goes to the login page.
 
 **Gate**
@@ -525,13 +545,16 @@ Phase-specific gates are listed with each phase. These apply throughout:
 
 ## 9. Environments and deployment
 
-| Variable                          | Purpose                                                            |
-| --------------------------------- | ------------------------------------------------------------------ |
-| `DATABASE_URL`                    | App runtime database (Neon pooled connection string in production) |
-| `DIRECT_URL`                      | Direct (non-pooled) connection for migrations (from step 1.7)      |
-| `DATABASE_URL_TEST`               | Test database for integration tests                                |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`   | Seed the admin user (only when both are set)                       |
-| `PLAYWRIGHT_BASE_URL`, `LHCI_URL` | Point E2E tests and Lighthouse at a deployed URL                   |
+| Variable                          | Purpose                                                                                |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                    | App runtime database (Neon pooled connection string in production)                     |
+| `DIRECT_URL`                      | Direct (non-pooled) connection for migrations (from step 1.7)                          |
+| `DATABASE_URL_TEST`               | Test database for integration tests                                                    |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`   | Seed the admin user (only when both are set)                                           |
+| `PLAYWRIGHT_BASE_URL`, `LHCI_URL` | Point E2E tests and Lighthouse at a deployed URL                                       |
+| `ANTHROPIC_API_KEY`               | Anthropic API key for the AI features (Phase 7); server only, never logged             |
+| `AI_MODEL`                        | Anthropic model name used by the AI features (Phase 7)                                 |
+| `CRON_SECRET`                     | Protects the subscription cron route; Vercel Cron sends it as a Bearer token (Phase 7) |
 
 Vercel builds with `vercel-build` (`prisma generate && prisma migrate deploy && next build`), and its functions run in `sin1` (Singapore), next to the Neon database. Production is seeded once from a developer machine. `.env` is never committed; `.env.example` lists every variable with placeholder values.
 
@@ -542,8 +565,8 @@ Vercel builds with `vercel-build` (`prisma generate && prisma migrate deploy && 
 3. **Payment: decided, synchronous mock.** There's no gateway, no webhook and no `PENDING` status. Checkout checks the card number on the server within the same request: `4242 4242 4242 4242` succeeds and the order is `PAID`; `4000 0000 0000 0002` is declined and the order is `FAILED`, with stock unchanged.
 4. **Auth implementation** (Auth.js credentials or hand-rolled sessions): open. Decide in Phase 2.
 5. **Guest carts:** open. `Cart` belongs to a user, and Phase 2 redirects logged-out users away from `/cart`, so guests log in before adding to the cart unless we add a cookie cart later.
-6. **Phase 7 questions:** open. Decide at the start of Phase 7.
-   - AI provider and model for 7c and 7d.
-   - Reverse-geocoding service for 7b. The coordinates leave the browser, so the privacy trade-off matters.
-   - Who counts as a "buyer" for 7c. The plan assumes a user with a `PAID` order that contains the product.
-   - Whether 7e only records and lists subscriptions, or also creates an order every month automatically (for example with Vercel Cron).
+6. **Phase 7 services: decided.**
+   - **AI (7c, 7d):** Anthropic API, called only from the server. The model name comes from `AI_MODEL` and the key from `ANTHROPIC_API_KEY`; neither appears in client code or logs. Tests use a stub.
+   - **Reverse geocoding (7b):** OpenStreetMap Nominatim (free, no key), called from a server route with a proper User-Agent. A missing postcode and denied permission are handled, and manual entry always works.
+   - **Subscriptions (7e):** real monthly orders. A Vercel Cron job calls a route protected by `CRON_SECRET`. The route creates a `PAID` order with the mock payment and drops stock, idempotently per subscription per month; an out-of-stock pack is skipped and marked. Tests use a mocked date.
+7. **Who counts as a "buyer" for reviews (7c):** open. The plan assumes a user with a `PAID` order that contains the product. Confirm before 7c.
