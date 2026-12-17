@@ -60,7 +60,7 @@
     "prisma@6.19.3": true
   },
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
