@@ -1,6 +1,10 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { getProducts } from "@/server/products";
+import {
+  getProductBySlug,
+  getProducts,
+  isProductVisible,
+} from "@/server/products";
 import { products as seedProducts } from "../../prisma/seed-data/products";
 
 afterAll(async () => {
@@ -62,5 +66,32 @@ describe("getProducts (test database)", () => {
     const [first] = await getProducts();
     expect(Object.getPrototypeOf(first)).toBe(Object.prototype);
     expect(JSON.parse(JSON.stringify(first))).toEqual(first);
+  });
+});
+
+describe("getProductBySlug and isProductVisible (test database)", () => {
+  it("returns a visible product with its detail fields", async () => {
+    const product = await getProductBySlug("chikmagalur");
+    expect(product?.name).toBe("Chikmagalur");
+    expect(product?.roastLevel).toBe("MEDIUM");
+    expect(product?.variants.map((v) => v.sizeGrams)).toEqual([100, 250]);
+    expect(product?.brewTempC).toBe(93);
+    expect(await isProductVisible("chikmagalur")).toBe(true);
+  });
+
+  it("returns null / false for an unknown slug", async () => {
+    expect(await getProductBySlug("does-not-exist")).toBeNull();
+    expect(await isProductVisible("does-not-exist")).toBe(false);
+  });
+
+  it("treats a hidden product as missing", async () => {
+    const slug = "coorg";
+    await db.product.update({ where: { slug }, data: { isActive: false } });
+    try {
+      expect(await getProductBySlug(slug)).toBeNull();
+      expect(await isProductVisible(slug)).toBe(false);
+    } finally {
+      await db.product.update({ where: { slug }, data: { isActive: true } });
+    }
   });
 });
