@@ -350,9 +350,9 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 
 **Gate**
 
-- [ ] Login p95 < 500 ms (`bench:latency` against the login endpoint)
-- [ ] `passwordHash` never appears in a response: a test checks auth and account responses for the field name and for bcrypt hashes
-- [ ] All tests above pass; CI green
+- [x] Login p95 < 500 ms (`bench:latency` against the login endpoint)
+- [x] `passwordHash` never appears in a response: a test checks auth and account responses for the field name and for bcrypt hashes
+- [x] All tests above pass; CI green
 
 ### Phase 3: Catalogue search, filters and product page
 
@@ -562,7 +562,7 @@ Phase-specific gates are listed with each phase. These apply throughout:
 
 - **Unit** (`npm test`, runs in CI; Vitest, `src/**/*.test.ts`): pure helpers, Zod schemas with negative cases for every rule, and seed-data validity.
 - **Integration** (`npm run test:integration`, local only; Vitest, `tests/integration/**/*.test.ts`): runs only against `DATABASE_URL_TEST`; `migrate deploy` and seed in `beforeAll`.
-- **E2E** (`npm run test:e2e`; Playwright, `tests/e2e`): user journeys; selects elements by `data-testid` or accessible role; targets `PLAYWRIGHT_BASE_URL` when it's set.
+- **E2E** (`npm run test:e2e`; Playwright, `tests/e2e`): user journeys; selects elements by `data-testid` or accessible role. Local runs build and start the app against the test database; with `PLAYWRIGHT_BASE_URL` it tests a deployed site, creating only `e2e+…@example.com` accounts that the teardown deletes.
 - **Benchmarks**: re-run every phase, with results in `docs/phase-N-report.md`.
 
 ## 9. Environments and deployment
