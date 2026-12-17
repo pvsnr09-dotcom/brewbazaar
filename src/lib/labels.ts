@@ -22,3 +22,25 @@ export function productTypeLabel(type: ProductTypeValue): string {
 export function roastLevelLabel(level: RoastLevelValue): string {
   return ROAST_LABELS[level];
 }
+
+export const ROAST_LEVEL_VALUES: RoastLevelValue[] = [
+  "LIGHT",
+  "MEDIUM",
+  "MEDIUM_DARK",
+  "DARK",
+];
+
+export type GrindValue = "WHOLE_BEAN" | "FILTER" | "ESPRESSO";
+
+export const GRIND_VALUES: GrindValue[] = ["WHOLE_BEAN", "FILTER", "ESPRESSO"];
+
+const GRIND_LABELS: Record<GrindValue, string> = {
+  WHOLE_BEAN: "Whole bean",
+  FILTER: "Filter",
+  ESPRESSO: "Espresso",
+};
+
+/** "WHOLE_BEAN" → "Whole bean". */
+export function grindLabel(grind: GrindValue): string {
+  return GRIND_LABELS[grind];
+}

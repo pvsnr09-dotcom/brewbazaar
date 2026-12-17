@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-/** Responsive catalogue grid: 1 / 2 / 3 / 4 columns. Shared by the list and its skeleton. */
+/** Responsive catalogue grid: 1 / 2 / 3 columns (it sits next to the filter sidebar). */
 export const GRID_CLASSES =
-  "grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+  "grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3";
 
 export function ProductGrid({ children }: { children: ReactNode }) {
   return (

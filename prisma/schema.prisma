@@ -97,28 +97,33 @@ model RateLimit {
 }
 
 model Product {
-  id          String      @id @default(cuid())
-  slug        String      @unique
-  name        String
-  type        ProductType
-  origin      String
-  description String
-  tasteNotes  String[]    @map("taste_notes")
+  id              String      @id @default(cuid())
+  slug            String      @unique
+  name            String
+  type            ProductType
+  origin          String
+  description     String
+  tasteNotes      String[]    @map("taste_notes")
+  /// Countries derived from origin (text before the first comma, split on "&"); kept in sync by
+  /// the seed and admin saves. "India & Brazil" → ["India", "Brazil"].
+  originCountries String[]    @default([]) @map("origin_countries")
   /// Required for COFFEE, null for TEA (DB CHECK).
-  roastLevel  RoastLevel? @map("roast_level")
-  imageUrl    String      @map("image_url")
-  brewWaterMl Int         @map("brew_water_ml")
-  brewTempC   Int         @map("brew_temp_c")
-  brewTimeSec Int         @map("brew_time_sec")
-  isActive    Boolean     @default(true) @map("is_active")
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt @map("updated_at")
+  roastLevel      RoastLevel? @map("roast_level")
+  imageUrl        String      @map("image_url")
+  brewWaterMl     Int         @map("brew_water_ml")
+  brewTempC       Int         @map("brew_temp_c")
+  brewTimeSec     Int         @map("brew_time_sec")
+  isActive        Boolean     @default(true) @map("is_active")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
 
   variants ProductVariant[]
 
   @@index([type])
   @@index([origin])
   @@index([isActive])
+  @@index([originCountries], type: Gin)
+  @@index([tasteNotes], type: Gin)
   @@map("product")
 }
 

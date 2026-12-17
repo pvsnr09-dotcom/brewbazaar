@@ -9,7 +9,7 @@ export function TypeBadge({ type }: { type: ProductTypeValue }) {
   return (
     <span
       data-testid="product-type-badge"
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${STYLES[type]}`}
+      className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${STYLES[type]}`}
     >
       {productTypeLabel(type)}
     </span>

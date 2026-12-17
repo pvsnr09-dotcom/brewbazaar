@@ -1,5 +1,7 @@
-import type { ProductType, RoastLevel } from "@prisma/client";
+import type { Prisma, ProductType, RoastLevel } from "@prisma/client";
+import { type CatalogFilters, PAGE_SIZE } from "@/lib/catalog-params";
 import { db } from "@/lib/db";
+import { type TasteNote, TASTE_NOTES } from "@/lib/taste-notes";
 import { isSoldOut, lowestPricePaise } from "@/lib/variants";
 
 export type ProductListVariant = {
@@ -98,6 +100,116 @@ export async function getProductBySlug(
     brewTempC,
     brewTimeSec,
   };
+}
+
+/**
+ * Prisma filter for the catalogue. Search terms must ALL match (each in the name, origin,
+ * description or a taste note); origin countries match ANY; taste notes must ALL be present.
+ */
+export function buildCatalogWhere(
+  filters: CatalogFilters,
+): Prisma.ProductWhereInput {
+  const terms = (filters.q ?? "")
+    .toLowerCase()
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 5);
+  return {
+    ...VISIBLE,
+    ...(filters.type && { type: filters.type }),
+    ...(filters.origins.length > 0 && {
+      originCountries: { hasSome: filters.origins },
+    }),
+    ...(filters.tastes.length > 0 && {
+      tasteNotes: { hasEvery: filters.tastes },
+    }),
+    ...(filters.roasts.length > 0 && { roastLevel: { in: filters.roasts } }),
+    ...(terms.length > 0 && {
+      AND: terms.map((term) => {
+        const notes = TASTE_NOTES.filter((note) => note.includes(term));
+        return {
+          OR: [
+            { name: { contains: term, mode: "insensitive" as const } },
+            { origin: { contains: term, mode: "insensitive" as const } },
+            { description: { contains: term, mode: "insensitive" as const } },
+            ...(notes.length > 0 ? [{ tasteNotes: { hasSome: notes } }] : []),
+          ],
+        };
+      }),
+    }),
+  };
+}
+
+export type CatalogPage = {
+  items: ProductListItem[];
+  total: number;
+  page: number;
+  pageCount: number;
+};
+
+/** One page of matching visible products, sorted by name, plus the total match count. */
+export async function searchProducts(
+  filters: CatalogFilters,
+): Promise<CatalogPage> {
+  const where = buildCatalogWhere(filters);
+  const [rows, total] = await Promise.all([
+    db.product.findMany({
+      where,
+      orderBy: [{ name: "asc" }, { slug: "asc" }],
+      select: LIST_SELECT,
+      skip: (filters.page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+    db.product.count({ where }),
+  ]);
+  return {
+    items: rows.map(toListItem),
+    total,
+    page: filters.page,
+    pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  };
+}
+
+export type FilterOptions = { countries: string[]; tastes: TasteNote[] };
+
+/** Countries and taste notes that visible products actually have (drives the filter form). */
+export async function getFilterOptions(): Promise<FilterOptions> {
+  const rows = await db.product.findMany({
+    where: VISIBLE,
+    select: { originCountries: true, tasteNotes: true },
+  });
+  const countries = new Set(rows.flatMap((r) => r.originCountries));
+  const notes = new Set(rows.flatMap((r) => r.tasteNotes));
+  return {
+    countries: [...countries].sort((a, b) => a.localeCompare(b)),
+    tastes: TASTE_NOTES.filter((note) => notes.has(note)),
+  };
+}
+
+export type ProductPack = {
+  id: string;
+  sizeGrams: number;
+  pricePaise: number;
+  stock: number;
+};
+
+/**
+ * Current price and stock of a visible product's packs. Deliberately NOT cached: money and
+ * stock must be right on every request, even right after a purchase on another server instance.
+ */
+export async function getProductPacks(
+  slug: string,
+): Promise<ProductPack[] | null> {
+  const row = await db.product.findFirst({
+    where: { slug, ...VISIBLE },
+    select: {
+      variants: {
+        select: { id: true, sizeGrams: true, pricePaise: true, stock: true },
+        orderBy: { sizeGrams: "asc" },
+      },
+    },
+  });
+  return row ? row.variants.map((v) => ({ ...v })) : null;
 }
 
 /** Cheap existence check (one indexed lookup) used by the proxy to answer unknown slugs with 404. */

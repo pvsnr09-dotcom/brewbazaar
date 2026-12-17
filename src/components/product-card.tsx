@@ -1,3 +1,8 @@
+"use client";
+
+// A client component on purpose: the server then sends each card as ~400 bytes of product data
+// instead of its whole rendered element tree (~6 KB), which cut /products' RSC payload and the
+// per-request render work (Phase 3 filter benchmark; see docs/phase-3-report.md).
 import Image from "next/image";
 import Link from "next/link";
 import { TypeBadge } from "@/components/type-badge";

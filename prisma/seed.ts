@@ -16,6 +16,7 @@
  */
 import bcrypt from "bcryptjs";
 import { db } from "../src/lib/db";
+import { originCountries } from "../src/lib/origin";
 import { products, type SeedProduct } from "./seed-data/products";
 
 const CONCURRENCY = 5;
@@ -36,7 +37,11 @@ async function seedProduct({ variants, ...fields }: SeedProduct, tally: Tally) {
 
   if (!existing) {
     await db.product.create({
-      data: { ...fields, variants: { create: variants } },
+      data: {
+        ...fields,
+        originCountries: originCountries(fields.origin),
+        variants: { create: variants },
+      },
     });
     tally.productsCreated += 1;
     tally.variantsCreated += variants.length;
@@ -45,7 +50,10 @@ async function seedProduct({ variants, ...fields }: SeedProduct, tally: Tally) {
 
   if (SYNC) {
     // `fields` has no stock or isActive, so neither can change here.
-    await db.product.update({ where: { id: existing.id }, data: fields });
+    await db.product.update({
+      where: { id: existing.id },
+      data: { ...fields, originCountries: originCountries(fields.origin) },
+    });
     tally.productsUpdated += 1;
   }
 
