@@ -15,7 +15,10 @@ if (!testUrl) {
   );
 }
 // Everything in this run (global setup, Prisma CLI calls and test workers) uses the test database.
+// DIRECT_URL too: Prisma Migrate connects through directUrl, so leaving it at the main database's
+// value would make `migrate deploy` in the global setup migrate the wrong database.
 process.env.DATABASE_URL = testUrl;
+process.env.DIRECT_URL = testUrl;
 
 export default defineConfig({
   resolve: {
@@ -28,7 +31,7 @@ export default defineConfig({
     include: ["tests/integration/**/*.test.ts"],
     globalSetup: ["tests/integration/global-setup.ts"],
     setupFiles: ["tests/integration/setup.ts"],
-    env: { DATABASE_URL: testUrl },
+    env: { DATABASE_URL: testUrl, DIRECT_URL: testUrl },
     // One file at a time: the tests share one database.
     fileParallelism: false,
     testTimeout: 30_000,

@@ -21,7 +21,8 @@
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "bench:latency": "tsx scripts/bench-latency.ts",
     "bench:lighthouse": "tsx scripts/bench-lighthouse.ts",
-    "bench:seed": "tsx scripts/check-seed-idempotent.ts"
+    "bench:seed": "tsx scripts/check-seed-idempotent.ts",
+    "vercel-build": "prisma generate && prisma migrate deploy && next build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

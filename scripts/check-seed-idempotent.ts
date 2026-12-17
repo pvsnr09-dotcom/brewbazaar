@@ -23,6 +23,7 @@ if (!testUrl) {
 }
 // The shared client and the seed subprocess both use the test database.
 process.env.DATABASE_URL = testUrl;
+process.env.DIRECT_URL = testUrl; // the seed subprocess must not see the main DB either
 
 async function snapshot(db: PrismaClient) {
   const [products, teas, coffees, variants, outOfStock, users, rows] =

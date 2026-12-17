@@ -22,6 +22,7 @@ if (!url) {
 // Point the shared client (src/lib/db.ts) at the test database before it is created.
 // main() also checks the connected database name before touching anything.
 process.env.DATABASE_URL = url;
+process.env.DIRECT_URL = url; // keep any Prisma CLI call on the test DB too
 let db!: PrismaClient; // assigned from the dynamic import at the bottom, before main() runs
 const PREFIX = "constraint-check-";
 

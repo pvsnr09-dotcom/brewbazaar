@@ -21,6 +21,16 @@ function run(command: string) {
  * 4. reset the state the seed never touches (isActive, stock) so every run starts the same.
  */
 export default async function setup() {
+  // `migrate deploy` connects through DIRECT_URL, which the guard query below can't see,
+  // so require it to be the very same (test) URL before running any migration.
+  if (
+    !process.env.DATABASE_URL ||
+    process.env.DIRECT_URL !== process.env.DATABASE_URL
+  ) {
+    throw new Error(
+      "Refusing to run integration tests: DIRECT_URL must equal DATABASE_URL (the test database).",
+    );
+  }
   const { db } = await import("../../src/lib/db");
   try {
     await assertTestDatabase(db);
