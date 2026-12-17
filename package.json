@@ -18,7 +18,10 @@
     "postinstall": "prisma generate",
     "db:check-constraints": "tsx scripts/check-db-constraints.ts",
     "images:generate": "tsx scripts/generate-product-svgs.ts",
-    "test:integration": "vitest run --config vitest.integration.config.mts"
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "bench:latency": "tsx scripts/bench-latency.ts",
+    "bench:lighthouse": "tsx scripts/bench-lighthouse.ts",
+    "bench:seed": "tsx scripts/check-seed-idempotent.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -29,12 +32,15 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@lhci/cli": "^0.17.0",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/autocannon": "^7.12.7",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^5.1.2",
+    "autocannon": "^9.0.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "prettier": "^3.10.3",

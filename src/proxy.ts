@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { productSlugFromPath } from "@/lib/product-path";
+import { createTtlCache } from "@/lib/ttl-cache";
 import { isProductVisible } from "@/server/products";
 
 /**
@@ -16,8 +17,15 @@ import { isProductVisible } from "@/server/products";
 // Matches no route, so Next.js renders app/not-found.tsx with status 404.
 const NOT_FOUND_PATH = "/_product-not-found";
 
+// Remember slugs that exist for 30 s, so busy product pages don't cost a DB round trip each
+// (the page itself is already served from "use cache"). Only positive answers are cached, so a
+// new product is never wrongly 404'd; a product hidden in the last 30 s still reaches the page,
+// whose own notFound() then answers (200 + noindex) until this entry expires.
+const visibleSlugs = createTtlCache<true>({ ttlMs: 30_000, maxEntries: 1_000 });
+
 export async function proxy(request: NextRequest) {
   const slug = productSlugFromPath(request.nextUrl.pathname);
+  if (slug !== null && visibleSlugs.get(slug)) return NextResponse.next();
 
   let visible: boolean;
   try {
@@ -26,6 +34,7 @@ export async function proxy(request: NextRequest) {
     // Fail open: if the database is unreachable, let the page render and handle it.
     return NextResponse.next();
   }
+  if (visible && slug !== null) visibleSlugs.set(slug, true);
 
   return visible
     ? NextResponse.next()
