@@ -3,12 +3,14 @@
  *
  * Usage: npm run bench:login -- <base-url> [--p95 500] [--requests 50] [--concurrency 5]
  *
- * 1. Signs up a throwaway user bench+<timestamp>@example.com with a random password.
+ * 1. Creates a throwaway USER bench+<timestamp>@example.com directly in the database the target
+ *    uses (bcryptjs, cost 10, exactly like a sign-up). This is a login benchmark, so it doesn't go
+ *    through the rate-limited sign-up endpoint.
  * 2. Benchmarks POST /api/auth/login with that user: every request is a SUCCESSFUL login, and only
  *    failed logins count towards the rate limits, so no limit is disabled or weakened.
- * 3. Deletes the user (its sessions cascade) from the database the target uses:
- *    localhost → DATABASE_URL_TEST (run the server on the test DB), anything else → DATABASE_URL.
- * Credentials are never printed.
+ * 3. Deletes the user (its sessions cascade).
+ * Database: localhost → DATABASE_URL_TEST (run the server on the test DB), anything else →
+ * DATABASE_URL. Credentials are never printed.
  */
 import { randomUUID } from "node:crypto";
 import { parseBenchArgs } from "./lib/bench-args";
@@ -30,7 +32,7 @@ async function main() {
     const testUrl = process.env.DATABASE_URL_TEST;
     if (!testUrl)
       throw new Error(
-        "DATABASE_URL_TEST is not set (local runs clean up the test DB).",
+        "DATABASE_URL_TEST is not set (local runs use the test DB).",
       );
     process.env.DATABASE_URL = testUrl;
     process.env.DIRECT_URL = testUrl;
@@ -47,15 +49,11 @@ async function main() {
     ...args,
   ]);
 
-  const signup = await fetch(`${base}/api/auth/signup`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, password }),
+  const { db } = await import("../src/lib/db");
+  const { hashPassword } = await import("../src/server/auth/password");
+  await db.user.create({
+    data: { email, passwordHash: await hashPassword(password), role: "USER" },
   });
-  if (signup.status !== 201)
-    throw new Error(
-      `Couldn't create the benchmark user (HTTP ${signup.status}).`,
-    );
 
   try {
     console.log(
@@ -68,7 +66,6 @@ async function main() {
       process.exitCode = 1;
     }
   } finally {
-    const { db } = await import("../src/lib/db");
     const { count } = await db.user.deleteMany({ where: { email } });
     console.log(
       `Cleanup: removed ${count} benchmark user (its sessions cascade).`,
