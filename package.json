@@ -16,10 +16,12 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
-    "db:check-constraints": "tsx scripts/check-db-constraints.ts"
+    "db:check-constraints": "tsx scripts/check-db-constraints.ts",
+    "images:generate": "tsx scripts/generate-product-svgs.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -50,5 +52,8 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   }
 }

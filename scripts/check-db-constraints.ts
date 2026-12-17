@@ -5,7 +5,7 @@
  *
  * Usage: npx tsx scripts/check-db-constraints.ts
  */
-import { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 
 try {
   process.loadEnvFile(".env");
@@ -19,7 +19,10 @@ if (!url) {
   process.exit(1);
 }
 
-const db = new PrismaClient({ datasourceUrl: url });
+// Point the shared client (src/lib/db.ts) at the test database before it is created.
+// main() also checks the connected database name before touching anything.
+process.env.DATABASE_URL = url;
+let db!: PrismaClient; // assigned from the dynamic import at the bottom, before main() runs
 const PREFIX = "constraint-check-";
 
 type Outcome = {
@@ -306,7 +309,11 @@ async function main() {
   );
 }
 
-main()
+import("../src/lib/db")
+  .then((module) => {
+    db = module.db;
+    return main();
+  })
   .catch((error) => {
     console.error(`Script error: ${firstLine(error)}`);
     process.exitCode = 1;

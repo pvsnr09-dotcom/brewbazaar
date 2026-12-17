@@ -295,7 +295,7 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 
 - **1.2:** the cart unique index `(cart_id, variant_id, grind)` uses `NULLS NOT DISTINCT` (Postgres 18), set in the SQL constraints migration, so two tea lines for the same variant can't exist. Afterwards, prove there's no schema drift: `prisma migrate dev --create-only` must produce an empty migration (delete it after). If `migrate dev` can't create a shadow database on Neon, stop and ask.
 - **1.4:** `npm test` runs unit tests only (`src/**`). `npm run test:integration` runs `tests/integration/**` with `DATABASE_URL_TEST`. CI runs unit tests only.
-- **1.5:** with `cacheComponents` on, cache with `"use cache"` + `cacheLife`, not `export const revalidate`. Wrap uncached DB reads in `<Suspense>`, and tag cached reads so admin saves in Phase 5 can call `revalidateTag` / `updateTag`. Check the bundled Next.js docs (`node_modules/next/dist/docs/`) first.
+- **1.5:** with `cacheComponents` on, cache with `"use cache"` + `cacheLife`, not `export const revalidate`. Wrap uncached DB reads in `<Suspense>`, and tag cached reads so admin saves in Phase 5 can call `revalidateTag` / `updateTag`. Check the bundled Next.js docs (`node_modules/next/dist/docs/`) first. Product images are SVGs, so `next/image` needs `unoptimized` for them; don't enable `dangerouslyAllowSVG`.
 - **1.7:** set the Vercel function region to `sin1` to match Neon (`aws-ap-southeast-1`). The brief requires a live URL that's public with no passcode, so use the production domain and check that Vercel Deployment Protection doesn't cover it.
 
 **Exit gate**

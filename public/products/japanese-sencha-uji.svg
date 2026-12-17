@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300" role="img" aria-label="Japanese Sencha (Uji)">
+<title>Japanese Sencha (Uji)</title>
+<rect width="400" height="300" fill="#e4efdd"/>
+<circle cx="200" cy="118" r="88" fill="#cfe3c3"/><g transform="translate(176 120) rotate(-23) scale(1.15)"><path d="M0-62C34-40 36 30 0 62C-36 30-34-40 0-62Z" fill="#3d6b35"/><path d="M0-52V54M0-20L-16-34M0 0L16-14M0 20L-14 8" stroke="#e4efdd" stroke-width="3" fill="none" stroke-linecap="round"/></g><g transform="translate(232 112) rotate(43) scale(0.85)"><path d="M0-62C34-40 36 30 0 62C-36 30-34-40 0-62Z" fill="#6f9a5e"/><path d="M0-52V54M0-20L-16-34M0 0L16-14M0 20L-14 8" stroke="#e4efdd" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+<text x="200" y="222" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" letter-spacing="2" fill="#3d6b35">TEA</text>
+<text text-anchor="middle" font-family="Georgia, Cambria, 'Times New Roman', serif" font-size="22" font-weight="700" fill="#3a2419"><tspan x="200" y="252">Japanese Sencha (Uji)</tspan></text>
+</svg>

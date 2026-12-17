@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300" role="img" aria-label="Colombia Huila">
+<title>Colombia Huila</title>
+<rect width="400" height="300" fill="#f8e7c9"/>
+<circle cx="200" cy="118" r="88" fill="#f1d6a9"/><g transform="translate(172 122) rotate(-16) scale(1)"><path d="M0-60C34-60 46-20 46 4C46 38 26 60 0 60C-26 60-46 38-46 4C-46-20-34-60 0-60Z" fill="#8b5a2b"/><path d="M2-52C-18-20 20 18-2 52" stroke="#4f2f14" stroke-width="7" fill="none" stroke-linecap="round"/></g><g transform="translate(236 108) rotate(25) scale(0.8)"><path d="M0-60C34-60 46-20 46 4C46 38 26 60 0 60C-26 60-46 38-46 4C-46-20-34-60 0-60Z" fill="#8b5a2b"/><path d="M2-52C-18-20 20 18-2 52" stroke="#4f2f14" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+<text x="200" y="222" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" letter-spacing="2" fill="#94560b">COFFEE · MEDIUM ROAST</text>
+<text text-anchor="middle" font-family="Georgia, Cambria, 'Times New Roman', serif" font-size="22" font-weight="700" fill="#3a2419"><tspan x="200" y="252">Colombia Huila</tspan></text>
+</svg>
