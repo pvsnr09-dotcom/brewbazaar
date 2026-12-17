@@ -1,0 +1,13 @@
+# Never upload secrets or local artefacts with `vercel deploy`.
+# (Plain .env is not on Vercel's default ignore list.)
+.env
+.env.*
+!.env.example
+node_modules
+.next
+logs
+coverage
+test-results
+playwright-report
+blob-report
+.lighthouseci
