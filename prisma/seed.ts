@@ -1,46 +1,86 @@
 /**
- * Seeds the catalogue and the admin user. Safe to re-run, including on production:
- * - Products are upserted by slug (`isActive` is never touched, so hidden products stay hidden).
- * - Variants are upserted by (productId, sizeGrams). On an existing variant only the price is
- *   updated; stock is set only when the variant is created, so re-seeding never undoes orders.
- * - The admin user is upserted by lower-cased email; an existing user only gets role ADMIN,
- *   never a new password.
- * - Nothing is ever deleted.
+ * Seeds the catalogue and the admin user. Safe to re-run, including on production.
  *
- * Run with `npx prisma db seed` (uses DATABASE_URL).
+ * Default mode, create-only (`npx prisma db seed`):
+ * - Missing products (by slug) and missing variants (by productId + sizeGrams) are created,
+ *   with their initial stock.
+ * - Existing products and variants are left completely unchanged: no text, price, stock or
+ *   isActive updates. Admin edits and real orders are never undone.
+ *
+ * Sync mode (`npx prisma db seed -- --sync`, or SEED_SYNC=1):
+ * - Also updates the text fields and prices of existing seeded products from the seed file.
+ * - Still never touches stock or isActive.
+ *
+ * Both modes: the admin user is created if missing (by lower-cased email); an existing user
+ * only gets role ADMIN, never a new password. Nothing is ever deleted.
  */
 import bcrypt from "bcryptjs";
 import { db } from "../src/lib/db";
 import { products, type SeedProduct } from "./seed-data/products";
 
 const CONCURRENCY = 5;
+const SYNC = process.argv.includes("--sync") || process.env.SEED_SYNC === "1";
 
-async function upsertProduct({ variants, ...fields }: SeedProduct) {
-  const product = await db.product.upsert({
+type Tally = {
+  productsCreated: number;
+  productsUpdated: number;
+  variantsCreated: number;
+  pricesUpdated: number;
+};
+
+async function seedProduct({ variants, ...fields }: SeedProduct, tally: Tally) {
+  const existing = await db.product.findUnique({
     where: { slug: fields.slug },
-    create: fields,
-    update: fields,
+    select: { id: true, variants: { select: { id: true, sizeGrams: true } } },
   });
-  await Promise.all(
-    variants.map((variant) =>
-      db.productVariant.upsert({
-        where: {
-          productId_sizeGrams: {
-            productId: product.id,
-            sizeGrams: variant.sizeGrams,
-          },
-        },
-        create: { productId: product.id, ...variant },
-        update: { pricePaise: variant.pricePaise }, // never stock
-      }),
-    ),
-  );
+
+  if (!existing) {
+    await db.product.create({
+      data: { ...fields, variants: { create: variants } },
+    });
+    tally.productsCreated += 1;
+    tally.variantsCreated += variants.length;
+    return;
+  }
+
+  if (SYNC) {
+    // `fields` has no stock or isActive, so neither can change here.
+    await db.product.update({ where: { id: existing.id }, data: fields });
+    tally.productsUpdated += 1;
+  }
+
+  for (const variant of variants) {
+    const current = existing.variants.find(
+      (v) => v.sizeGrams === variant.sizeGrams,
+    );
+    if (!current) {
+      await db.productVariant.create({
+        data: { productId: existing.id, ...variant },
+      });
+      tally.variantsCreated += 1;
+    } else if (SYNC) {
+      await db.productVariant.update({
+        where: { id: current.id },
+        data: { pricePaise: variant.pricePaise }, // never stock
+      });
+      tally.pricesUpdated += 1;
+    }
+  }
 }
 
-async function seedProducts() {
+async function seedProducts(): Promise<Tally> {
+  const tally: Tally = {
+    productsCreated: 0,
+    productsUpdated: 0,
+    variantsCreated: 0,
+    pricesUpdated: 0,
+  };
   for (let i = 0; i < products.length; i += CONCURRENCY) {
-    await Promise.all(products.slice(i, i + CONCURRENCY).map(upsertProduct));
+    await Promise.all(
+      products.slice(i, i + CONCURRENCY).map((p) => seedProduct(p, tally)),
+    );
   }
+  return tally;
 }
 
 /** Returns whether an admin user for ADMIN_EMAIL now exists. Never logs the email or password. */
@@ -103,11 +143,18 @@ async function printSummary(adminEnsured: boolean) {
 }
 
 async function main() {
-  const started = performance.now();
-  await seedProducts();
-  const adminEnsured = await seedAdmin();
   console.log(
-    `Upserted ${products.length} products in ${((performance.now() - started) / 1000).toFixed(1)} s`,
+    SYNC
+      ? "Mode: sync (updates text fields and prices of existing products; never stock or isActive)"
+      : "Mode: create-only (existing products and variants are left unchanged)",
+  );
+  const started = performance.now();
+  const tally = await seedProducts();
+  const adminEnsured = await seedAdmin();
+  const seconds = ((performance.now() - started) / 1000).toFixed(1);
+  console.log(
+    `Products: ${tally.productsCreated} created, ${tally.productsUpdated} updated. ` +
+      `Variants: ${tally.variantsCreated} created, ${tally.pricesUpdated} prices updated. (${seconds} s)`,
   );
   await printSummary(adminEnsured);
 }

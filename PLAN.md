@@ -340,6 +340,7 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 **Scope**
 
 - Search (`q`) and filters (`type`, `origin`, `taste`, `roast`) live in the URL query string, so results can be shared and survive a reload.
+- The origin filter works by country = text before the first comma. 'India & Brazil' (House Espresso Blend) matches both India and Brazil.
 - Product page `/products/[slug]`: type, origin, taste notes and roast level (coffee); pack-size selector (100 g / 250 g) that changes the price; grind selector for coffee, with Add to cart disabled until a grind is picked.
 - Brewing guide on every product page: water amount, temperature and steeping time. This is the brief's "Brewing guide" extra idea, built here because the fields are already in the schema.
 
