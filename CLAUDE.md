@@ -2,6 +2,10 @@
 
 Read `PLAN.md` before starting any task. PLAN.md says what to build, and this file says how. If PLAN.md, this file and a prompt disagree, stop and ask instead of picking one.
 
+Next.js's own agent rules (this Next.js version is newer than your training data; check `node_modules/next/dist/docs/` before using an API):
+
+@AGENTS.md
+
 ## Workflow
 
 - Do one step at a time. Don't start the next step or phase until asked.

@@ -1,0 +1,12 @@
+.next/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.lighthouseci/
+package-lock.json
+next-env.d.ts
+prisma/migrations/
+# Exported session logs are kept exactly as exported
+logs/

@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* BrewBazaar palette: warm and earthy. Every text/background pair used is WCAG AA (>= 4.5:1). */
+@theme {
+  --color-cream: #fbf7f0; /* page background */
+  --color-cream-deep: #f2e9db; /* raised surfaces, hover */
+  --color-line: #e4d6c1; /* borders */
+  --color-brown: #3a2419; /* main text, primary button */
+  --color-brown-muted: #6b4b3a; /* secondary text */
+  --color-tea: #3d6b35; /* tea accent (green) */
+  --color-tea-soft: #e4efdd;
+  --color-coffee: #94560b; /* coffee accent (amber) */
+  --color-coffee-soft: #f8e7c9;
+
+  --font-display: ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
