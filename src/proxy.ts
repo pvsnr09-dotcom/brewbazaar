@@ -1,21 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  loginPathFor,
+  protectedArea,
+  type ProtectedArea,
+} from "@/lib/auth-paths";
 import { productSlugFromPath } from "@/lib/product-path";
 import { createTtlCache } from "@/lib/ttl-cache";
+import { SESSION_COOKIE, validateSessionToken } from "@/server/auth/session";
 import { isProductVisible } from "@/server/products";
 
 /**
- * Why this exists: with Cache Components the product page streams its static shell first, so a
- * notFound() thrown inside the page keeps HTTP 200 (Next.js only adds a noindex tag). To answer
- * unknown or hidden slugs with a real 404, check the slug here, before rendering starts, as the
- * Next.js docs recommend (loading.js → "Status codes"). It is one indexed lookup per product-page
- * request; link prefetches with Partial Prefetching fetch one App Shell per route, not per link.
+ * Runs before rendering, so it can answer with real status codes. With Cache Components a page
+ * streams its static shell first, and a notFound()/redirect() thrown inside the page keeps HTTP
+ * 200 (Next.js docs, loading.js → "Status codes"). Two jobs:
  *
- * Phase 2 will extend this proxy (and its matcher) with optimistic auth redirects for /cart,
- * /checkout, /orders, /account and /admin. Those are only a first line: the real authorisation
- * checks stay on the server in each page, action and route handler.
+ * 1. Product pages: unknown or hidden slugs get a real 404 (one indexed lookup; known slugs
+ *    are remembered for 30 s).
+ * 2. Protected areas (optimistic checks, as the Next.js auth guide recommends):
+ *    - /cart, /checkout, /orders, /account: no session cookie → 307 to /login?next=…
+ *      (cookie presence only, no DB).
+ *    - /admin: no cookie → login; a valid session that isn't ADMIN → real 404. This one does a DB
+ *      lookup, but /admin is low-traffic and only admins see links to it.
+ *    These are only the first line: every protected page, route handler and (later) server
+ *    action checks the session and role again on the server.
  */
 // Matches no route, so Next.js renders app/not-found.tsx with status 404.
-const NOT_FOUND_PATH = "/_product-not-found";
+const NOT_FOUND_PATH = "/_not-found-rewrite";
 
 // Remember slugs that exist for 30 s, so busy product pages don't cost a DB round trip each
 // (the page itself is already served from "use cache"). Only positive answers are cached, so a
@@ -23,7 +33,33 @@ const NOT_FOUND_PATH = "/_product-not-found";
 // whose own notFound() then answers (200 + noindex) until this entry expires.
 const visibleSlugs = createTtlCache<true>({ ttlMs: 30_000, maxEntries: 1_000 });
 
-export async function proxy(request: NextRequest) {
+function notFound(request: NextRequest) {
+  return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
+}
+
+function toLogin(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.redirect(
+    new URL(loginPathFor(`${pathname}${search}`), request.url),
+  );
+}
+
+async function guardProtected(request: NextRequest, area: ProtectedArea) {
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  if (!token) return toLogin(request);
+  if (area === "user") return NextResponse.next();
+
+  try {
+    const user = await validateSessionToken(token);
+    if (!user) return toLogin(request);
+    return user.role === "ADMIN" ? NextResponse.next() : notFound(request);
+  } catch {
+    // Fail open: the admin page repeats the check on the server.
+    return NextResponse.next();
+  }
+}
+
+async function guardProductPage(request: NextRequest) {
   const slug = productSlugFromPath(request.nextUrl.pathname);
   if (slug !== null && visibleSlugs.get(slug)) return NextResponse.next();
 
@@ -35,14 +71,24 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   if (visible && slug !== null) visibleSlugs.set(slug, true);
+  return visible ? NextResponse.next() : notFound(request);
+}
 
-  return visible
-    ? NextResponse.next()
-    : NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
+export async function proxy(request: NextRequest) {
+  const area = protectedArea(request.nextUrl.pathname);
+  return area ? guardProtected(request, area) : guardProductPage(request);
 }
 
 export const config = {
-  // Only product pages: a single segment with no dot. Static files such as
-  // /products/<slug>.svg (public/) must not match, or they would be rewritten to the 404 page.
-  matcher: "/products/:slug([^/.]+)",
+  matcher: [
+    // Product pages: a single segment with no dot. Static files such as /products/<slug>.svg
+    // (public/) must not match, or they would be rewritten to the 404 page.
+    "/products/:slug([^/.]+)",
+    // Protected areas (each also matches its sub-paths).
+    "/cart/:path*",
+    "/checkout/:path*",
+    "/orders/:path*",
+    "/account/:path*",
+    "/admin/:path*",
+  ],
 };

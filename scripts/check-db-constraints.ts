@@ -5,7 +5,7 @@
  *
  * Usage: npx tsx scripts/check-db-constraints.ts
  */
-import type { PrismaClient } from "@prisma/client";
+import type { Db } from "../src/lib/db";
 
 try {
   process.loadEnvFile(".env");
@@ -23,7 +23,7 @@ if (!url) {
 // main() also checks the connected database name before touching anything.
 process.env.DATABASE_URL = url;
 process.env.DIRECT_URL = url; // keep any Prisma CLI call on the test DB too
-let db!: PrismaClient; // assigned from the dynamic import at the bottom, before main() runs
+let db!: Db; // assigned from the dynamic import at the bottom, before main() runs
 const PREFIX = "constraint-check-";
 
 type Outcome = {

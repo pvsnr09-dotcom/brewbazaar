@@ -7,7 +7,7 @@
  */
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import type { PrismaClient } from "@prisma/client";
+import type { Db } from "../src/lib/db";
 
 const MAX_SECONDS = 15;
 
@@ -25,7 +25,7 @@ if (!testUrl) {
 process.env.DATABASE_URL = testUrl;
 process.env.DIRECT_URL = testUrl; // the seed subprocess must not see the main DB either
 
-async function snapshot(db: PrismaClient) {
+async function snapshot(db: Db) {
   const [products, teas, coffees, variants, outOfStock, users, rows] =
     await Promise.all([
       db.product.count(),
