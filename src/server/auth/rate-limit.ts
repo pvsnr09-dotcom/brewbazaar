@@ -24,11 +24,15 @@ export function rateLimitKey(
   return `${action}:${scope}:${hmac(value.toLowerCase())}`;
 }
 
-/** Seconds until the longest-blocking key resets, or 0 if none of them is at its limit. */
-export async function blockedForSeconds(
+/**
+ * One query for several keys: how many seconds until the longest-blocking key resets (0 if none
+ * is at its limit), and which keys currently have a live counter (so callers can skip clearing
+ * keys that don't exist).
+ */
+export async function checkLimits(
   checks: { key: string; limit: Limit }[],
-): Promise<number> {
-  if (checks.length === 0) return 0;
+): Promise<{ waitSec: number; activeKeys: Set<string> }> {
+  if (checks.length === 0) return { waitSec: 0, activeKeys: new Set() };
   const rows = await db.rateLimit.findMany({
     where: {
       key: { in: checks.map((c) => c.key) },
@@ -36,17 +40,17 @@ export async function blockedForSeconds(
     },
     select: { key: true, count: true, resetAt: true },
   });
-  let wait = 0;
+  let waitSec = 0;
   for (const row of rows) {
     const limit = checks.find((c) => c.key === row.key)!.limit;
     if (row.count >= limit.max) {
-      wait = Math.max(
-        wait,
+      waitSec = Math.max(
+        waitSec,
         Math.ceil((row.resetAt.getTime() - Date.now()) / 1000),
       );
     }
   }
-  return wait;
+  return { waitSec, activeKeys: new Set(rows.map((row) => row.key)) };
 }
 
 /**

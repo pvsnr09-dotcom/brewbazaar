@@ -4,7 +4,7 @@ import type { LoginInput, SignupInput } from "@/lib/validation/auth";
 import { dummyPasswordHash, hashPassword, verifyPassword } from "./password";
 import {
   LIMITS,
-  blockedForSeconds,
+  checkLimits,
   clearAttempts,
   rateLimitKey,
   recordAttempt,
@@ -68,23 +68,28 @@ export async function logIn(
 ): Promise<LoginResult> {
   const emailKey = rateLimitKey("login", "email", input.email);
   const ipKey = rateLimitKey("login", "ip", ip);
-  const wait = await blockedForSeconds([
-    { key: emailKey, limit: LIMITS.loginFailuresPerEmail },
-    { key: ipKey, limit: LIMITS.loginFailuresPerIp },
+  // The limit check and the user lookup are independent reads: run them together, so a login
+  // costs one database round trip before bcrypt instead of two.
+  const [limits, found] = await Promise.all([
+    checkLimits([
+      { key: emailKey, limit: LIMITS.loginFailuresPerEmail },
+      { key: ipKey, limit: LIMITS.loginFailuresPerIp },
+    ]),
+    db.user.findUnique({
+      where: { email: input.email },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        passwordHash: true,
+      },
+    }),
   ]);
-  if (wait > 0)
-    return { ok: false, reason: "rate_limited", retryAfterSec: wait };
+  if (limits.waitSec > 0) {
+    return { ok: false, reason: "rate_limited", retryAfterSec: limits.waitSec };
+  }
 
-  const found = await db.user.findUnique({
-    where: { email: input.email },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      role: true,
-      passwordHash: true,
-    },
-  });
   const passwordOk = await verifyPassword(
     input.password,
     found?.passwordHash ?? (await dummyPasswordHash()),
@@ -100,9 +105,10 @@ export async function logIn(
 
   const { passwordHash: _hash, ...user } = found;
   void _hash;
+  // Reset this email's failure count only if there is one (the common case has none).
   const [session] = await Promise.all([
     createSession(user.id),
-    clearAttempts(emailKey),
+    limits.activeKeys.has(emailKey) ? clearAttempts(emailKey) : undefined,
   ]);
   return { ok: true, user, ...session };
 }
