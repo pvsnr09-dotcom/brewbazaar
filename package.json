@@ -17,7 +17,8 @@
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
     "db:check-constraints": "tsx scripts/check-db-constraints.ts",
-    "images:generate": "tsx scripts/generate-product-svgs.ts"
+    "images:generate": "tsx scripts/generate-product-svgs.ts",
+    "test:integration": "vitest run --config vitest.integration.config.mts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
