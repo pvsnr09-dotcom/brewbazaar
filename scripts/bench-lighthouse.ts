@@ -1,5 +1,5 @@
 /**
- * Lighthouse CI on "/" and "/products": mobile, 3 runs each, settings and thresholds in
+ * Lighthouse CI on "/", "/products" and a product page: mobile, 3 runs each, settings and thresholds in
  * lighthouserc.json (performance >= 0.85, accessibility >= 0.90, median run).
  *
  * Usage:
@@ -13,7 +13,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
-const PATHS = ["/", "/products"];
+const PATHS = ["/", "/products", "/products/darjeeling-first-flush"];
 const LOCAL_BASE = "http://localhost:3000";
 
 function chromePath(): string | undefined {
@@ -62,12 +62,25 @@ function printSummary() {
 function main() {
   const base = (process.env.LHCI_URL ?? LOCAL_BASE).replace(/\/+$/, "");
   const urls = PATHS.map((path) => `--collect.url=${base}${path}`);
-  const env = { ...process.env, CHROME_PATH: chromePath() };
+  const env: NodeJS.ProcessEnv = { ...process.env, CHROME_PATH: chromePath() };
   const collectArgs = ["collect", "--config=lighthouserc.json", ...urls];
 
   if (!process.env.LHCI_URL) {
+    // Local runs serve from the TEST database (like local E2E), never from production.
+    try {
+      process.loadEnvFile(".env");
+    } catch {
+      // No .env file: rely on variables already set in the shell.
+    }
+    const testUrl = process.env.DATABASE_URL_TEST;
+    if (!testUrl)
+      throw new Error(
+        "DATABASE_URL_TEST is not set; local Lighthouse runs use the test database.",
+      );
+    env.DATABASE_URL = testUrl;
+    env.DIRECT_URL = testUrl;
     console.log(
-      "LHCI_URL not set: building and starting a local production server on :3000",
+      "LHCI_URL not set: building and starting a local production server on :3000 (test database)",
     );
     execSync("npm run build", { stdio: "inherit" });
     collectArgs.push(
