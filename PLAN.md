@@ -300,17 +300,17 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 
 **Exit gate**
 
-- [ ] `lint`, `typecheck`, `build`: 0 errors; CI is green on GitHub
-- [ ] Unit tests pass, including the negative validation cases
-- [ ] Integration tests pass against the test DB
-- [ ] E2E passes locally and against the live URL
-- [ ] Seed is idempotent, < 15 s per run
-- [ ] Production `/products` p95 < 600 ms
-- [ ] Lighthouse `/products`: Performance ≥ 85, Accessibility ≥ 90
-- [ ] Live URL opens in an incognito window with 30 products showing
-- [ ] `docs/phase-1-report.md` committed with real numbers
+- [x] `lint`, `typecheck`, `build`: 0 errors; CI is green on GitHub
+- [x] Unit tests pass, including the negative validation cases
+- [x] Integration tests pass against the test DB
+- [x] E2E passes locally and against the live URL
+- [x] Seed is idempotent, < 15 s per run
+- [x] Production `/products` p95 < 600 ms
+- [x] Lighthouse `/products`: Performance ≥ 85, Accessibility ≥ 90
+- [x] Live URL opens in an incognito window with 30 products showing
+- [x] `docs/phase-1-report.md` committed with real numbers
 - [ ] Session logs exported to `logs/`, checked for secrets, committed
-- [ ] `.env` is not in git (`git ls-files | grep .env` shows only `.env.example`)
+- [x] `.env` is not in git (`git ls-files | grep .env` shows only `.env.example`)
 
 ### Phase 2: Auth and roles
 
