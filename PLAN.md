@@ -250,6 +250,27 @@ Index: `userId`.
 
 The snapshot fields mean order history still renders after a product is edited or deleted.
 
+### Session (Phase 2)
+
+| Field     | Type     | Notes                                                                                    |
+| --------- | -------- | ---------------------------------------------------------------------------------------- |
+| id        | String   | `HMAC-SHA256(AUTH_SECRET, token)` in hex; the raw token exists only in the user's cookie |
+| userId    | String   | FK to User, `onDelete: Cascade`                                                          |
+| expiresAt | DateTime | 7 days after login; expired rows are rejected and deleted on use                         |
+| createdAt | DateTime |                                                                                          |
+
+Indexes: `userId`, `expiresAt`. Logout deletes the row, so a copied cookie stops working at once.
+
+### RateLimit (Phase 2)
+
+| Field   | Type     | Notes                                                                           |
+| ------- | -------- | ------------------------------------------------------------------------------- |
+| key     | String   | primary key: `<action>:<scope>:<HMAC of the IP or email>`; no raw IPs or emails |
+| count   | Int      | attempts in the current window, ≥ 1 (DB CHECK)                                  |
+| resetAt | DateTime | end of the current fixed window                                                 |
+
+Index: `resetAt`. Counters are updated with one atomic `INSERT … ON CONFLICT` statement, so every serverless instance shares them.
+
 ### Database CHECK constraints (separate SQL migration after `init`)
 
 | Table           | Constraint                                                                                |
@@ -564,7 +585,11 @@ Vercel builds with `vercel-build` (`prisma generate && prisma migrate deploy && 
 1. **Prisma major version: decided, Prisma 6.** The project pins Prisma 6 (6.19.x) so the phase prompts work as written: `url` / `directUrl` in `schema.prisma` and the seed command in `package.json` (`prisma.seed`). Moving to Prisma 7 (`prisma.config.ts`, driver adapters) is out of scope.
 2. **Cart uniqueness when grind is NULL: decided in step 1.2.** Postgres treats NULLs as distinct by default, so `@@unique([cartId, variantId, grind])` alone wouldn't stop two lines for the same tea variant. The constraints migration recreates that index, under the same name, with `NULLS NOT DISTINCT`. Prisma shows no drift (the `migrate dev --create-only` check produced an empty migration), and `npm run db:check-constraints` proves a duplicate tea line is rejected. The cart service still merges lines rather than relying on the error.
 3. **Payment: decided, synchronous mock.** There's no gateway, no webhook and no `PENDING` status. Checkout checks the card number on the server within the same request: `4242 4242 4242 4242` succeeds and the order is `PAID`; `4000 0000 0000 0002` is declined and the order is `FAILED`, with stock unchanged.
-4. **Auth implementation** (Auth.js credentials or hand-rolled sessions): open. Decide in Phase 2.
+4. **Auth implementation: decided in Phase 2, hand-rolled database sessions.**
+   - **Why:** Auth.js credentials only supports JWT sessions, which logout can't invalidate. Better Auth would move `passwordHash` into its own `account` table.
+   - **Sessions:** a `session` table stores `HMAC-SHA256(AUTH_SECRET, token)`; the random token lives only in an httpOnly, SameSite=Lax cookie, Secure on HTTPS. Logout deletes the row.
+   - **Passwords:** bcryptjs, cost 10, as in the seed.
+   - **Rate limits:** live in a Postgres `rate_limit` table, so every serverless instance shares them.
 5. **Guest carts:** open. `Cart` belongs to a user, and Phase 2 redirects logged-out users away from `/cart`, so guests log in before adding to the cart unless we add a cookie cart later.
 6. **Phase 7 services: decided.**
    - **AI (7c, 7d):** Anthropic API, called only from the server. The model name comes from `AI_MODEL` and the key from `ANTHROPIC_API_KEY`; neither appears in client code or logs. Tests use a stub.

@@ -62,10 +62,38 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  cart   Cart?
-  orders Order[]
+  cart     Cart?
+  orders   Order[]
+  sessions Session[]
 
   @@map("user")
+}
+
+/// A logged-in browser. `id` is HMAC-SHA256(AUTH_SECRET, token); the raw token is only in the cookie.
+model Session {
+  id        String   @id
+  userId    String   @map("user_id")
+  /// After created_at (DB CHECK).
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("session")
+}
+
+/// Fixed-window counters for login/signup throttling, shared by every server instance.
+/// `key` is "<action>:<scope>:<HMAC of the IP or email>", so no raw IPs or emails are stored.
+model RateLimit {
+  key     String   @id
+  /// >= 1 (DB CHECK).
+  count   Int
+  resetAt DateTime @map("reset_at")
+
+  @@index([resetAt])
+  @@map("rate_limit")
 }
 
 model Product {

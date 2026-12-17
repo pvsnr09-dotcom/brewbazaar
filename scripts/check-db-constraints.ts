@@ -105,7 +105,8 @@ async function cleanUp() {
   await db.order.deleteMany({
     where: { user: { email: { startsWith: PREFIX } } },
   }); // user FK is RESTRICT
-  await db.user.deleteMany({ where: { email: { startsWith: PREFIX } } }); // cascades cart + lines
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: PREFIX } } });
+  await db.user.deleteMany({ where: { email: { startsWith: PREFIX } } }); // cascades cart + lines + sessions
   await db.product.deleteMany({ where: { slug: { startsWith: PREFIX } } }); // cascades variants
 }
 
@@ -308,6 +309,72 @@ async function main() {
         },
       }),
   );
+
+  // session (Phase 2): expiry after creation; rows die with their user.
+  const now = new Date();
+  await expectAccept("valid session (expires in 7 days)", () =>
+    db.session.create({
+      data: {
+        id: `${PREFIX}session-ok`,
+        userId: user.id,
+        expiresAt: new Date(now.getTime() + 7 * 24 * 3600 * 1000),
+      },
+    }),
+  );
+  await expectReject(
+    "session that expires before it was created",
+    "session_expires_after_created_check",
+    () =>
+      db.session.create({
+        data: {
+          id: `${PREFIX}session-bad`,
+          userId: user.id,
+          createdAt: now,
+          expiresAt: new Date(now.getTime() - 1000),
+        },
+      }),
+  );
+  await expectReject("session for a user that doesn't exist", "P2003", () =>
+    db.session.create({
+      data: {
+        id: `${PREFIX}session-orphan`,
+        userId: `${PREFIX}no-such-user`,
+        expiresAt: new Date(now.getTime() + 1000),
+      },
+    }),
+  );
+
+  // rate_limit (Phase 2): a counter is at least 1; keys are unique.
+  await expectAccept("valid rate-limit counter", () =>
+    db.rateLimit.create({
+      data: {
+        key: `${PREFIX}rl`,
+        count: 1,
+        resetAt: new Date(now.getTime() + 60_000),
+      },
+    }),
+  );
+  await expectReject(
+    "rate-limit counter of 0",
+    "rate_limit_count_positive_check",
+    () =>
+      db.rateLimit.create({
+        data: {
+          key: `${PREFIX}rl-zero`,
+          count: 0,
+          resetAt: new Date(now.getTime() + 60_000),
+        },
+      }),
+  );
+  await expectReject("duplicate rate-limit key", "P2002", () =>
+    db.rateLimit.create({
+      data: {
+        key: `${PREFIX}rl`,
+        count: 1,
+        resetAt: new Date(now.getTime() + 60_000),
+      },
+    }),
+  );
 }
 
 import("../src/lib/db")
@@ -324,7 +391,9 @@ import("../src/lib/db")
       await cleanUp();
       const left =
         (await db.product.count({ where: { slug: { startsWith: PREFIX } } })) +
-        (await db.user.count({ where: { email: { startsWith: PREFIX } } }));
+        (await db.user.count({ where: { email: { startsWith: PREFIX } } })) +
+        (await db.session.count({ where: { id: { startsWith: PREFIX } } })) +
+        (await db.rateLimit.count({ where: { key: { startsWith: PREFIX } } }));
       console.table(outcomes);
       console.log(
         `Cleanup: ${left === 0 ? "all test rows deleted" : `${left} rows LEFT BEHIND`}`,
