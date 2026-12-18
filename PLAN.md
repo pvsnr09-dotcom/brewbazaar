@@ -441,9 +441,9 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 
 **Gate**
 
-- [ ] Full E2E suite green against the live URL
-- [ ] Lighthouse Performance ≥ 85 and Accessibility ≥ 90 on every key page
-- [ ] Every earlier phase gate re-checked against the live URL
+- [x] Full E2E suite green against the live URL
+- [x] Lighthouse Performance ≥ 85 and Accessibility ≥ 90 on every key page
+- [x] Every earlier phase gate re-checked against the live URL
 
 ### Phase 7: Extras
 
