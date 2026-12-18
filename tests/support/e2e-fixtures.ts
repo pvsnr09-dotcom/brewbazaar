@@ -24,6 +24,11 @@ export const E2E_USER_ROLES = [
   "keeper", // cart survives logout/login
   "doubler", // double-click on Place order
   "prober", // API-level checks that must not change any cart
+  "viewer", // has a cart line and an order: page scans (axe, mobile, console)
+  "keyboard", // keyboard-only purchase
+  "donewhen", // tests/e2e/done-when.spec.ts
+  "corecart", // core-features: cart saved per user
+  "corebuyer", // core-features: checkout and order history
 ] as const;
 export type E2eUserRole = (typeof E2E_USER_ROLES)[number];
 
@@ -40,6 +45,10 @@ export type E2eFixtures = {
   /** Products only the admin tests change: one to edit, one to hide. */
   adminEdit: { id: string; slug: string };
   adminHide: { id: string; slug: string };
+  /** A PAID order owned by users.viewer (who also has one tea line in the cart). */
+  viewerOrderId: string;
+  /** Coffee only done-when.spec.ts buys: 100 g stock 30, 250 g stock 5. */
+  doneWhen: { slug: string; name: string; small: string; large: string };
 };
 
 export const FIXTURES_ENV = "E2E_FIXTURES";
@@ -142,6 +151,75 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
     select: { id: true },
   });
 
+  // Viewer: one tea line in the cart and one PAID order, so cart, checkout and order pages
+  // have content for the accessibility, mobile and console checks.
+  const teaPack = tea.variants[0]!.id;
+  await db.cart.create({
+    data: {
+      userId: ids.viewer,
+      items: { create: [{ variantId: teaPack, grind: null, quantity: 1 }] },
+    },
+  });
+  const viewerOrder = await db.order.create({
+    data: {
+      userId: ids.viewer,
+      status: "PAID",
+      totalPaise: 24900,
+      fullName: "E2E Viewer",
+      phone: "9876543210",
+      line1: "1 Test Street",
+      city: "Bengaluru",
+      state: "Karnataka",
+      pincode: "560001",
+      paymentRef: "mock_ok_e2eviewer",
+      idempotencyKey: randomUUID(),
+      items: {
+        create: [
+          {
+            variantId: teaPack,
+            productName: `E2E Test Tea ${stamp}`,
+            sizeGrams: 100,
+            grind: null,
+            unitPricePaise: 24900,
+            quantity: 1,
+          },
+        ],
+      },
+    },
+    select: { id: true },
+  });
+
+  const doneWhenName = `E2E Done When Coffee ${stamp}`;
+  const doneWhenProduct = await db.product.create({
+    data: {
+      slug: `${E2E_PRODUCT_PREFIX}${stamp}-donewhen`,
+      name: doneWhenName,
+      type: "COFFEE",
+      origin,
+      originCountries: originCountries(origin),
+      description:
+        "Automated-test product, created and deleted by the E2E suite. Not for sale.",
+      tasteNotes: ["chocolatey", "nutty"],
+      roastLevel: "MEDIUM_DARK",
+      imageUrl: "/products/_placeholder-coffee-medium-dark.svg",
+      brewWaterMl: 250,
+      brewTempC: 93,
+      brewTimeSec: 240,
+      variants: {
+        create: [
+          { sizeGrams: 100, pricePaise: 31900, stock: 30 },
+          { sizeGrams: 250, pricePaise: 69900, stock: 5 },
+        ],
+      },
+    },
+    select: {
+      slug: true,
+      variants: { select: { id: true, sizeGrams: true } },
+    },
+  });
+  const doneWhenPack = (size: number) =>
+    doneWhenProduct.variants.find((v) => v.sizeGrams === size)!.id;
+
   const adminPassword = `e2e-${randomUUID()}`;
   const admin = {
     email: `e2e+${stamp}-admin@example.com`,
@@ -192,6 +270,13 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
     admin,
     adminEdit: await adminProduct("edit"),
     adminHide: await adminProduct("hide"),
+    viewerOrderId: viewerOrder.id,
+    doneWhen: {
+      slug: doneWhenProduct.slug,
+      name: doneWhenName,
+      small: doneWhenPack(100),
+      large: doneWhenPack(250),
+    },
   };
 }
 

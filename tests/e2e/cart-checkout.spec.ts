@@ -34,7 +34,7 @@ function orderIdFrom(url: string): string {
   return match[1];
 }
 
-test("A user places an order and the stock for that pack drops", async ({
+test("checkout with the test card: cart to order history, 250 g stock drops", async ({
   page,
 }) => {
   const { users, productSlug } = fixtures();

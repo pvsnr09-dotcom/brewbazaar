@@ -6,14 +6,10 @@ const PROTECTED_PATHS = ["/cart", "/checkout", "/orders", "/account"] as const;
 const LEAK = /passwordHash|password_hash|\$2[aby]\$\d{2}\$/;
 
 /**
- * Exactly ONE test signs up (sign-up is limited to 10 per IP per hour, and this suite also runs
- * against the live site). Every other test logs in as a fixture user from global-setup.ts.
- * Accounts here match e2e+…@example.com and are deleted by global-teardown.ts.
+ * Every test here logs in as a fixture user from global-setup.ts. The one UI sign-up of the run
+ * ("Sign up and log in") lives in core-features.spec.ts: sign-up is limited to 10 per IP per hour,
+ * and the suite also runs against the live site.
  */
-const e2eEmail = () =>
-  `e2e+${Date.now()}-${randomUUID().slice(0, 6)}@example.com`;
-const PASSWORD = `e2e-${randomUUID().slice(0, 12)}`;
-
 /** Collects bodies of auth/account responses on a page, for the passwordHash leak check. */
 function watchResponses(page: Page) {
   const bodies: string[] = [];
@@ -26,49 +22,7 @@ function watchResponses(page: Page) {
   return bodies;
 }
 
-async function signUpViaUi(page: Page, email: string) {
-  await page.goto("/signup");
-  await page.getByTestId("signup-name").fill("E2E Tester");
-  await page.getByTestId("signup-email").fill(email);
-  await page.getByTestId("signup-password").fill(PASSWORD);
-  await page.getByTestId("signup-submit").click();
-  await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByTestId("account-email")).toHaveText(email);
-}
-
 test.describe("auth", () => {
-  test("sign up, log out, log back in", async ({ page, context }) => {
-    const bodies = watchResponses(page);
-    const email = e2eEmail();
-    await signUpViaUi(page, email);
-    await expect(page.getByTestId("account-role")).toHaveText("Customer");
-
-    const [cookie] = (await context.cookies()).filter(
-      (c) => c.name === "bb_session",
-    );
-    expect(cookie).toBeDefined();
-    expect(cookie!.httpOnly).toBe(true);
-    expect(cookie!.sameSite).toBe("Lax");
-    if (page.url().startsWith("https://")) expect(cookie!.secure).toBe(true);
-
-    await page.getByTestId("logout-button").click();
-    await expect(page).toHaveURL(/\/$/);
-    expect((await context.cookies()).some((c) => c.name === "bb_session")).toBe(
-      false,
-    );
-
-    await page.goto("/account");
-    await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
-    await page.getByTestId("login-email").fill(email);
-    await page.getByTestId("login-password").fill(PASSWORD);
-    await page.getByTestId("login-submit").click();
-    await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByTestId("account-email")).toHaveText(email);
-
-    expect(bodies.length).toBeGreaterThan(2);
-    expect(bodies.filter((b) => LEAK.test(b))).toEqual([]);
-  });
-
   test("a wrong password shows one generic message", async ({ page }) => {
     await page.goto("/login");
     await page

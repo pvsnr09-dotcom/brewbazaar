@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { fixtures, logIn } from "./fixtures";
+import { expect, test } from "@playwright/test";
+import { eventually, findRow, fixtures, logIn } from "./fixtures";
 
 /**
  * Phase 5: admin. Uses the e2e ADMIN fixture and e2e- products only. A product created here gets
@@ -14,89 +14,7 @@ const ADMIN_PAGES = (editId: string) => [
   "/admin/orders",
 ];
 
-async function findRow(page: Page, slug: string) {
-  await page.goto(`/admin/products?q=${encodeURIComponent(slug)}`);
-  const row = page.getByTestId("admin-product-row");
-  await expect(row).toHaveCount(1);
-  return row;
-}
-
-/** Reloads a store page until `check` passes (other server instances catch up within 4 s). */
-async function eventually(page: Page, url: string, check: () => Promise<void>) {
-  await expect(async () => {
-    await page.goto(url);
-    await check();
-  }).toPass({ timeout: 15_000, intervals: [250, 500, 1000] });
-}
-
-test("The admin adds a new product and it appears on the store", async ({
-  page,
-}) => {
-  await logIn(page, fixtures().admin);
-  const stamp = `${Date.now()}`;
-  const name = `E2E New Coffee ${stamp}`;
-  const slug = `e2e-new-coffee-${stamp}`;
-
-  await page.goto("/admin/products/new");
-  await page.getByTestId("product-name").fill(name);
-  await expect(page.getByTestId("product-slug")).toHaveValue(slug);
-  await page.getByTestId("product-type-coffee").check();
-  await page.getByTestId("product-roast").selectOption("DARK");
-  await page.getByTestId("product-origin").fill("India, Chikmagalur");
-  await page
-    .getByTestId("product-description")
-    .fill("A dark roast added by the admin end-to-end test.");
-  await page.getByTestId("product-note-chocolatey").check();
-  await page.getByTestId("product-note-smoky").check();
-  await page.getByTestId("product-brewTempC").fill("93");
-  await page.getByTestId("product-brewTimeSec").fill("240");
-  await page.getByTestId("product-brewWaterMl").fill("250");
-  await page.getByTestId("product-price100").fill("455");
-  await page.getByTestId("product-stock100").fill("9");
-  await page.getByTestId("product-price250").fill("999.50");
-  await page.getByTestId("product-stock250").fill("3");
-  await page.getByTestId("product-save").click();
-
-  // Navigation wait only (the 5 s gate is measured by bench:admin from the save's response):
-  // the first save on a fresh deployment can meet a cold start of the list page.
-  await expect(page).toHaveURL(new RegExp(`/admin/products\\?saved=${slug}$`), {
-    timeout: 15_000,
-  });
-  const savedAt = Date.now();
-  await expect(page.getByTestId("admin-saved")).toContainText(name);
-
-  // Admin list: search finds it, with stock per pack.
-  const row = await findRow(page, slug);
-  await expect(row.getByTestId("admin-stock-100")).toHaveText("9");
-  await expect(row.getByTestId("admin-stock-250")).toHaveText("3");
-
-  // Store list (search) and its own page.
-  await eventually(page, `/products?q=${stamp}`, async () => {
-    await expect(page.getByTestId("product-card")).toHaveCount(1);
-    await expect(page.getByTestId("product-name")).toHaveText(name);
-  });
-  const visibleAfterMs = Date.now() - savedAt;
-  test.info().annotations.push({
-    type: "visible-after-ms",
-    description: String(visibleAfterMs),
-  });
-  console.log(
-    `New product visible on the store ${visibleAfterMs} ms after saving`,
-  );
-
-  await page.getByTestId("product-card").click();
-  await expect(page).toHaveURL(new RegExp(`/products/${slug}$`));
-  await expect(page.getByTestId("product-detail-name")).toHaveText(name);
-  await expect(page.getByTestId("product-detail-roast")).toHaveText(
-    "Dark roast",
-  );
-  await expect(
-    page.getByTestId("pack-selector").getByTestId("product-price"),
-  ).toHaveText("₹455");
-  await expect(
-    page.getByRole("img", { name: new RegExp(name) }),
-  ).toHaveAttribute("src", "/products/_placeholder-coffee-dark.svg");
-});
+// "The admin adds a new product and it appears on the store" is in done-when.spec.ts.
 
 test("the admin form shows errors and saves nothing when input is invalid", async ({
   page,
