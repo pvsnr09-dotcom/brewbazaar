@@ -9,6 +9,7 @@ import {
   type ProductTypeValue,
 } from "@/lib/labels";
 import { formatPrice } from "@/lib/money";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export type Pack = {
   id: string;
@@ -64,8 +65,10 @@ export function PackSelector({
   const shown = selected ?? packs[0];
   const soldOut = packs.every((p) => p.stock <= 0);
   const needsGrind = productType === "COFFEE" && grind === null;
+  // Before hydration a click would do nothing; the button waits until it works.
+  const hydrated = useHydrated();
   const canAdd =
-    !busy && selected !== null && selected.stock > 0 && !needsGrind;
+    hydrated && !busy && selected !== null && selected.stock > 0 && !needsGrind;
 
   return (
     <div className="space-y-5" data-testid="pack-selector">

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { notifyCartChanged, readErrorMessage } from "@/lib/cart-events";
+import { useHydrated } from "@/lib/use-hydrated";
 
 type Props = {
   itemId: string;
@@ -22,6 +23,8 @@ export function CartLineControls({
   const router = useRouter();
   const [value, setValue] = useState(String(quantity));
   const [busy, setBusy] = useState(false);
+  // Before hydration these controls would do nothing (or submit natively); wait until they work.
+  const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const inputId = `qty-${itemId}`;
 
@@ -69,6 +72,7 @@ export function CartLineControls({
             step={1}
             required
             value={value}
+            readOnly={!hydrated}
             onChange={(event) => setValue(event.target.value)}
             data-testid="line-quantity"
             className="mt-0.5 min-h-11 w-20 rounded-lg border border-line bg-white px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brown"
@@ -76,7 +80,7 @@ export function CartLineControls({
         </div>
         <button
           type="submit"
-          disabled={busy || value === String(quantity)}
+          disabled={busy || !hydrated || value === String(quantity)}
           data-testid="line-update"
           className="min-h-11 rounded-full border border-brown px-4 text-sm font-medium hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -84,7 +88,7 @@ export function CartLineControls({
         </button>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !hydrated}
           onClick={() => void send("DELETE")}
           data-testid="line-remove"
           aria-label={`Remove ${productLabel}`}

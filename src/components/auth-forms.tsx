@@ -170,6 +170,8 @@ export function SignupForm({ next }: { next: string }) {
 
 export function LogoutButton() {
   const [pending, setPending] = useState(false);
+  // Before hydration a click would do nothing; keep the button disabled until it works.
+  const hydrated = useHydrated();
   async function logOut() {
     setPending(true);
     try {
@@ -184,7 +186,7 @@ export function LogoutButton() {
     <button
       type="button"
       onClick={logOut}
-      disabled={pending}
+      disabled={pending || !hydrated}
       data-testid="logout-button"
       className="min-h-11 rounded-full border border-brown px-5 text-sm font-semibold hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60"
     >
