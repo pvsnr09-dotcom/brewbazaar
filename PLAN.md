@@ -4,7 +4,7 @@
 
 This file says **what** we're building and in what order. `CLAUDE.md` says **how** to work on it. The full project brief is in `docs/BRIEF.md`.
 
-> **Plan history.** The first version of this plan was committed before any code (`9cc4869`). It was then aligned with the full brief (`51b3ea0`) before any feature work. Later changes are recorded in the commit log.
+> **Plan history.** The first version of this plan was committed before any code (`9cc4869`). It was then aligned with the full brief (`51b3ea0`) before any feature work. Later changes are recorded in the commit log. Phases 9 and 10 ("Post-submission extras") were added after the v1.0.0 submission (tag `v1.0.0`, `dd7c3fa`).
 
 ## 1. Product
 
@@ -545,6 +545,50 @@ New tables (for example reviews and subscriptions) come as new migrations. AI fe
 - [x] README complete; every test-list item marked Pass/Fail from a real run
 - [x] `logs/` checked for secrets (connection strings, keys, passwords) and clean
 - [x] CI green; the live URL works in an incognito window (checked with cookie-less requests)
+
+## Post-submission extras (added after v1.0.0)
+
+Phases 9 and 10 were added after the v1.0.0 submission, in one run on a branch (`phase-9-10`), merged only when green. The earlier rules still apply: money in paise, additive migrations made on the test DB, tests only on the test DB, `AI_PROVIDER=stub` in tests, no secrets printed, and every existing test (including done-when) keeps passing.
+
+### Phase 9: Trust and operations
+
+**9.1 Wrong-price guard, layer 1 (rules)**
+
+- `ProductVariant.minPricePaise` (required; backfilled at 50% of the current price, rounded; set by the seed; admin field with min > 0 and min ≤ price).
+- One server function, `priceGuard(lines)`, used by every order path (checkout, subscription first order, subscription cron). It recalculates prices from the database and blocks when any final unit price (after any expiry markdown) is below `minPricePaise`, when the total discount is over 70% of the undiscounted subtotal, or when any unit price is below ₹50 (5,000 paise).
+- Blocked: no order, no stock change; the customer sees "This item can't be bought right now. We've alerted the team."; a `PriceAlert` row records the pack, attempted price, reason and time.
+- Admin save: a price below the minimum is refused; a 250 g price per gram ≥ the 100 g price per gram, or a change of more than 50%, needs a "Confirm" checkbox. `/admin/price-alerts` lists alerts.
+
+**9.2 Product video**
+
+- `Product.youtubeVideoId` (nullable). The admin form accepts `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/` and `youtube.com/embed/` links and stores only the 11-character ID.
+- Product page: "Watch how it's brewed" below the brewing guide, as a facade (an `i.ytimg.com` thumbnail and a play button; the `youtube-nocookie.com` iframe loads on click). The CSP allows only those two hosts.
+
+**9.3 Order tracking**
+
+- `Order.fulfilmentStatus`: PLACED → PACKED → SHIPPED → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED; `courierName`, `trackingNumber`; an `OrderStatusEvent` table (status, at, by). Payment status is unchanged.
+- Admin: order list with filters, and an order page that moves one step forward at a time and saves courier and tracking.
+- Customer: a timeline; "Cancel order" only while PLACED, restoring stock to the exact packs (and batches), idempotent. Cancelled orders can't move forward.
+
+### Phase 10: Freshness and AI price check
+
+**10.1 Expiry batches and automatic markdowns**
+
+- `StockBatch` (pack, quantity ≥ 0, expiresAt, receivedAt) and `OrderItemBatch` (allocation). `ProductVariant.stock` stays the total and is always updated in the same transaction as the batches. Migration: one batch per pack holding its current stock, expiring 12 months later.
+- Orders take stock first-expiry-first-out (FEFO), skipping expired batches, with the conditional decrement. Cancelling returns quantities to the same batches. Expired batches can't be sold; the daily cron writes them off (logged, rows kept).
+- Markdown: if the next batch to sell expires in ≤ 60 days, 10% off; ≤ 30 days, 25% off. Shown with a "Best before soon" badge, the original price struck through and the expiry month; computed on the server per request. `priceGuard` has the final say.
+- Admin: add batches on the product form; `/admin/expiry` lists batches expiring within 90 days with units and value at risk.
+
+**10.2 Wrong-price guard, layer 2 (AI)**
+
+- On an admin price save, the AI (server-only, 8 s timeout, Zod-validated `{suspicious, reason}`) gets the product type, origin, pack size, price, minimum and 10 similar catalogue prices. Suspicious → show the reason and require Confirm. Unavailable → "AI check unavailable; rules check only"; never blocks on AI alone.
+- The daily cron also scans the catalogue with the AI and writes `PriceAlert` rows with reason "AI". Test stub: suspicious when the price per 100 g is below ₹100.
+
+**Gate (Phases 9 and 10)**
+
+- [ ] Each feature's tests pass (unit, integration, E2E for the new specs), and done-when and core-features still pass
+- [ ] lint, typecheck, unit, integration and the dummy-DB build green; CI green on main
+- [ ] Migrations applied to production with `prisma migrate deploy`; live smoke and live done-when (1 worker) pass; leftover test data 0
 
 ## 7. Quality targets
 
