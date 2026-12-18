@@ -8,6 +8,7 @@ import {
   type ProductDetail,
   searchProducts,
 } from "./products";
+import { getProductReviews, type ProductReviews } from "./reviews";
 
 /**
  * Cached catalogue reads for pages. The plain functions in ./products stay uncached so
@@ -67,4 +68,15 @@ export async function getCatalogProduct(
   cacheLife(CATALOG_LIFE);
   cacheTag(PRODUCTS_TAG, productTag(slug));
   return getProductBySlug(slug);
+}
+
+/** Reviews, average rating and the AI summary; expired with the product tag when a review is
+ *  saved or a summary is regenerated. */
+export async function getCatalogReviews(
+  slug: string,
+): Promise<ProductReviews | null> {
+  "use cache";
+  cacheLife(CATALOG_LIFE);
+  cacheTag(PRODUCTS_TAG, productTag(slug));
+  return getProductReviews(slug);
 }

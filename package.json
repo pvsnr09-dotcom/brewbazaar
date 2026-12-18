@@ -26,9 +26,12 @@
     "bench:login": "tsx scripts/bench-login.ts",
     "bench:filters": "tsx scripts/bench-filters.ts",
     "bench:checkout": "tsx scripts/bench-checkout.ts",
-    "bench:admin": "tsx scripts/bench-admin.ts"
+    "bench:admin": "tsx scripts/bench-admin.ts",
+    "bench:reviews": "tsx scripts/bench-reviews.ts",
+    "ai:gates": "tsx scripts/ai-gates.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "next": "16.5.3",

@@ -65,6 +65,7 @@ model User {
   cart     Cart?
   orders   Order[]
   sessions Session[]
+  reviews  Review[]
 
   @@map("user")
 }
@@ -117,7 +118,9 @@ model Product {
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
-  variants ProductVariant[]
+  variants      ProductVariant[]
+  reviews       Review[]
+  reviewSummary ReviewSummary?
 
   @@index([type])
   @@index([origin])
@@ -216,4 +219,56 @@ model OrderItem {
   @@index([orderId])
   @@index([variantId])
   @@map("order_item")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 7c: reviews, ratings and the AI "Customers say" summary.
+
+enum SummaryStatus {
+  /// Generated from the current reviews.
+  OK
+  /// The last regeneration failed; this summary is from fewer reviews than the product has now.
+  STALE
+
+  @@map("summary_status")
+}
+
+/// One review per user per product. Only buyers (a PAID order containing the product) can write
+/// one; that rule spans tables, so it lives in src/server/reviews.ts.
+model Review {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  productId String   @map("product_id")
+  /// 1–5 (DB CHECK).
+  rating    Int
+  /// 10–1000 characters after trimming (DB CHECK on length).
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([productId, createdAt])
+  @@map("review")
+}
+
+/// The latest AI summary of a product's reviews (one per product).
+model ReviewSummary {
+  id          String        @id @default(cuid())
+  productId   String        @unique @map("product_id")
+  /// 2–3 sentences.
+  summary     String
+  /// 3–4 tags like "Aroma: strong" (DB CHECK on the count).
+  tags        String[]
+  /// How many reviews it was generated from; >= 3 (DB CHECK).
+  reviewCount Int           @map("review_count")
+  model       String
+  generatedAt DateTime      @map("generated_at")
+  status      SummaryStatus @default(OK)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("review_summary")
 }

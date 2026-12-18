@@ -5,10 +5,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { AddToCart } from "@/components/add-to-cart";
+import { ReviewFormSlot, ReviewsSection } from "@/components/reviews-section";
 import { TypeBadge } from "@/components/type-badge";
 import { formatBrewTime } from "@/lib/brew";
 import { GRIND_VALUES, roastLevelLabel } from "@/lib/labels";
-import { getCatalogProduct } from "@/server/catalog";
+import { getCatalogProduct, getCatalogReviews } from "@/server/catalog";
 import { getProductPacks } from "@/server/products";
 
 // Params are request data (no generateStaticParams, because the build has no database), so the
@@ -62,118 +63,142 @@ async function ProductDetails({
   });
   // Descriptive content is cached (tag product:<slug>); price and stock are read fresh on every
   // request so they're right even straight after a purchase.
-  const [product, packs] = await Promise.all([
+  const [product, packs, reviews] = await Promise.all([
     getCatalogProduct(slug),
     getProductPacks(slug),
+    getCatalogReviews(slug),
   ]);
   // Unknown slugs normally get a real 404 from src/proxy.ts before rendering; this covers a
   // product hidden between that check and this read.
   if (!product || !packs || packs.length === 0) notFound();
 
   return (
-    <article
-      className="mt-6 grid gap-8 md:grid-cols-2"
-      data-testid="product-detail"
-    >
-      <Image
-        src={product.imageUrl}
-        alt={`${product.name}: ${product.type === "TEA" ? "tea" : "coffee"} illustration`}
-        width={400}
-        height={300}
-        unoptimized
-        loading="eager"
-        fetchPriority="high"
-        className="h-auto w-full rounded-2xl border border-line"
-      />
-
-      <div>
-        <div className="flex flex-wrap items-center gap-3">
-          <TypeBadge type={product.type} />
-          {product.roastLevel && (
-            <span
-              className="text-sm font-medium text-coffee"
-              data-testid="product-detail-roast"
-            >
-              {roastLevelLabel(product.roastLevel)}
-            </span>
-          )}
-        </div>
-        <h1
-          data-testid="product-detail-name"
-          className="mt-3 font-display text-3xl font-semibold sm:text-4xl"
-        >
-          {product.name}
-        </h1>
-        <p
-          data-testid="product-detail-origin"
-          className="mt-2 text-brown-muted"
-        >
-          {product.origin}
-        </p>
-        <ul
-          className="mt-3 flex flex-wrap gap-1.5"
-          aria-label="Taste notes"
-          data-testid="product-detail-notes"
-        >
-          {product.tasteNotes.map((note) => (
-            <li
-              key={note}
-              className="rounded-full bg-cream-deep px-2.5 py-0.5 text-sm"
-            >
-              {note}
-            </li>
-          ))}
-        </ul>
-        <p
-          className="mt-4 leading-relaxed"
-          data-testid="product-detail-description"
-        >
-          {product.description}
-        </p>
-        <div className="mt-6">
-          <AddToCart
-            slug={product.slug}
-            productType={product.type}
-            packs={packs}
-            initialSizeGrams={selection.size}
-            initialGrind={selection.grind}
-          />
-        </div>
-      </div>
-
-      <section
-        aria-labelledby="brew-guide-heading"
-        data-testid="brew-guide"
-        className="rounded-2xl border border-line bg-white/60 p-6 md:col-span-2"
+    <>
+      <article
+        className="mt-6 grid gap-8 md:grid-cols-2"
+        data-testid="product-detail"
       >
-        <h2
-          id="brew-guide-heading"
-          className="font-display text-xl font-semibold"
+        <Image
+          src={product.imageUrl}
+          alt={`${product.name}: ${product.type === "TEA" ? "tea" : "coffee"} illustration`}
+          width={400}
+          height={300}
+          unoptimized
+          loading="eager"
+          fetchPriority="high"
+          className="h-auto w-full rounded-2xl border border-line"
+        />
+
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <TypeBadge type={product.type} />
+            {product.roastLevel && (
+              <span
+                className="text-sm font-medium text-coffee"
+                data-testid="product-detail-roast"
+              >
+                {roastLevelLabel(product.roastLevel)}
+              </span>
+            )}
+          </div>
+          <h1
+            data-testid="product-detail-name"
+            className="mt-3 font-display text-3xl font-semibold sm:text-4xl"
+          >
+            {product.name}
+          </h1>
+          <p
+            data-testid="product-detail-origin"
+            className="mt-2 text-brown-muted"
+          >
+            {product.origin}
+          </p>
+          <ul
+            className="mt-3 flex flex-wrap gap-1.5"
+            aria-label="Taste notes"
+            data-testid="product-detail-notes"
+          >
+            {product.tasteNotes.map((note) => (
+              <li
+                key={note}
+                className="rounded-full bg-cream-deep px-2.5 py-0.5 text-sm"
+              >
+                {note}
+              </li>
+            ))}
+          </ul>
+          <p
+            className="mt-4 leading-relaxed"
+            data-testid="product-detail-description"
+          >
+            {product.description}
+          </p>
+          <div className="mt-6">
+            <AddToCart
+              slug={product.slug}
+              productType={product.type}
+              packs={packs}
+              initialSizeGrams={selection.size}
+              initialGrind={selection.grind}
+            />
+          </div>
+        </div>
+
+        <section
+          aria-labelledby="brew-guide-heading"
+          data-testid="brew-guide"
+          className="rounded-2xl border border-line bg-white/60 p-6 md:col-span-2"
         >
-          Brewing guide
-        </h2>
-        <dl className="mt-4 grid grid-cols-3 gap-4 text-center">
-          <div>
-            <dt className="text-sm text-brown-muted">Water</dt>
-            <dd className="mt-1 text-lg font-semibold" data-testid="brew-water">
-              {product.brewWaterMl} ml
-            </dd>
-          </div>
-          <div>
-            <dt className="text-sm text-brown-muted">Temperature</dt>
-            <dd className="mt-1 text-lg font-semibold" data-testid="brew-temp">
-              {product.brewTempC} °C
-            </dd>
-          </div>
-          <div>
-            <dt className="text-sm text-brown-muted">Steeping time</dt>
-            <dd className="mt-1 text-lg font-semibold" data-testid="brew-time">
-              {formatBrewTime(product.brewTimeSec)}
-            </dd>
-          </div>
-        </dl>
-      </section>
-    </article>
+          <h2
+            id="brew-guide-heading"
+            className="font-display text-xl font-semibold"
+          >
+            Brewing guide
+          </h2>
+          <dl className="mt-4 grid grid-cols-3 gap-4 text-center">
+            <div>
+              <dt className="text-sm text-brown-muted">Water</dt>
+              <dd
+                className="mt-1 text-lg font-semibold"
+                data-testid="brew-water"
+              >
+                {product.brewWaterMl} ml
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brown-muted">Temperature</dt>
+              <dd
+                className="mt-1 text-lg font-semibold"
+                data-testid="brew-temp"
+              >
+                {product.brewTempC} °C
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-brown-muted">Steeping time</dt>
+              <dd
+                className="mt-1 text-lg font-semibold"
+                data-testid="brew-time"
+              >
+                {formatBrewTime(product.brewTimeSec)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </article>
+      {reviews && (
+        <ReviewsSection
+          data={reviews}
+          form={
+            <Suspense
+              fallback={<p className="text-sm text-brown-muted">Loading…</p>}
+            >
+              <ReviewFormSlot slug={product.slug} />
+            </Suspense>
+          }
+        />
+      )}
+    </>
   );
 }
 
