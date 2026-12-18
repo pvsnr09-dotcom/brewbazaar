@@ -91,7 +91,7 @@ Measured on 2026-12-18.
 ### Fixes found while testing (all phases)
 
 - **Hydration races (real bugs, found by the live E2E):**
-  - A click before hydration did nothing on Log out, Add to cart and the cart line's Update/Remove. That explains the earlier one-off "pack-option-250 not stable" flake.
+  - A click before hydration did nothing on Log out, Add to cart, the cart line's Update/Remove and the admin list's Hide/Show. That explains the earlier one-off "pack-option-250 not stable" flake.
   - Typing into a prefilled controlled field before hydration merged the typed text with the prefilled value: the review textarea, and the admin product name and slug.
   - Fix: these controls are disabled, or read-only, until hydrated. That's the same guard the submit buttons got earlier.
 - **Zod in public client bundles:** the header's "Taste match" link and the product page's "Subscribe monthly" link prefetched routes whose client components imported constants from Zod modules, so every page downloaded and evaluated Zod. The constants moved to Zod-free modules. Script transfer on key pages fell from ~199 KB to ~166 KB. Those two links are also no longer prefetched.

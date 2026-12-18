@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useHydrated } from "@/lib/use-hydrated";
 
 /** Hide or show a product in the shop (POST /api/admin/products/<id>/visibility). */
 export function VisibilityToggle({
@@ -15,6 +16,8 @@ export function VisibilityToggle({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  // Before hydration a click would do nothing; keep the button disabled until it works.
+  const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
 
   async function toggle() {
@@ -43,7 +46,7 @@ export function VisibilityToggle({
       <button
         type="button"
         onClick={() => void toggle()}
-        disabled={busy}
+        disabled={busy || !hydrated}
         aria-label={`${isActive ? "Hide" : "Show"} ${productName}`}
         data-testid="toggle-visibility"
         className="min-h-11 rounded-full border border-line bg-white px-4 text-sm font-medium hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60"
