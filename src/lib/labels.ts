@@ -32,7 +32,11 @@ export const ROAST_LEVEL_VALUES: RoastLevelValue[] = [
 
 export type GrindValue = "WHOLE_BEAN" | "FILTER" | "ESPRESSO";
 
-export const GRIND_VALUES: GrindValue[] = ["WHOLE_BEAN", "FILTER", "ESPRESSO"];
+export const GRIND_VALUES = [
+  "WHOLE_BEAN",
+  "FILTER",
+  "ESPRESSO",
+] as const satisfies readonly GrindValue[];
 
 const GRIND_LABELS: Record<GrindValue, string> = {
   WHOLE_BEAN: "Whole bean",
@@ -43,4 +47,28 @@ const GRIND_LABELS: Record<GrindValue, string> = {
 /** "WHOLE_BEAN" → "Whole bean". */
 export function grindLabel(grind: GrindValue): string {
   return GRIND_LABELS[grind];
+}
+
+export type OrderStatusValue = "PAID" | "FAILED" | "CANCELLED";
+
+const ORDER_STATUS_LABELS: Record<OrderStatusValue, string> = {
+  PAID: "Paid",
+  FAILED: "Payment declined",
+  CANCELLED: "Cancelled",
+};
+
+/** "FAILED" → "Payment declined". */
+export function orderStatusLabel(status: OrderStatusValue): string {
+  return ORDER_STATUS_LABELS[status];
+}
+
+const ORDER_DATE = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
+
+/** Order date in Indian time, e.g. "18 Dec 2026, 4:05 pm". */
+export function formatOrderDate(date: Date): string {
+  return ORDER_DATE.format(date);
 }

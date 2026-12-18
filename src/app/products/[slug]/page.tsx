@@ -3,10 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { z } from "zod";
 import { AddToCart } from "@/components/add-to-cart";
 import { TypeBadge } from "@/components/type-badge";
 import { formatBrewTime } from "@/lib/brew";
-import { roastLevelLabel } from "@/lib/labels";
+import { GRIND_VALUES, roastLevelLabel } from "@/lib/labels";
 import { getCatalogProduct } from "@/server/catalog";
 import { getProductPacks } from "@/server/products";
 
@@ -21,7 +22,20 @@ export async function generateMetadata({
   return { title: product.name, description: product.description };
 }
 
-export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
+/** ?size=250&grind=ESPRESSO restores a choice made before logging in; bad values are ignored. */
+const selectionSchema = z.object({
+  size: z.coerce
+    .number()
+    .pipe(z.union([z.literal(100), z.literal(250)]))
+    .optional()
+    .catch(undefined),
+  grind: z.enum(GRIND_VALUES).optional().catch(undefined),
+});
+
+export default function ProductPage({
+  params,
+  searchParams,
+}: PageProps<"/products/[slug]">) {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <Link
@@ -31,7 +45,7 @@ export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
         ← All teas &amp; coffees
       </Link>
       <Suspense fallback={<ProductSkeleton />}>
-        <ProductDetails params={params} />
+        <ProductDetails params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
@@ -39,8 +53,13 @@ export default function ProductPage({ params }: PageProps<"/products/[slug]">) {
 
 async function ProductDetails({
   params,
-}: Pick<PageProps<"/products/[slug]">, "params">) {
-  const { slug } = await params;
+  searchParams,
+}: PageProps<"/products/[slug]">) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const selection = selectionSchema.parse({
+    size: typeof query.size === "string" ? query.size : undefined,
+    grind: typeof query.grind === "string" ? query.grind : undefined,
+  });
   // Descriptive content is cached (tag product:<slug>); price and stock are read fresh on every
   // request so they're right even straight after a purchase.
   const [product, packs] = await Promise.all([
@@ -116,6 +135,8 @@ async function ProductDetails({
             slug={product.slug}
             productType={product.type}
             packs={packs}
+            initialSizeGrams={selection.size}
+            initialGrind={selection.grind}
           />
         </div>
       </div>

@@ -16,3 +16,20 @@ export function productSlugFromPath(pathname: string): string | null {
   const slug = segments[2] ?? "";
   return SLUG_PATTERN.test(slug) ? slug : null;
 }
+
+/**
+ * Returns the order id segment for an order-detail path such as "/orders/clx…", or null for
+ * anything else (/orders itself, nested paths). The segment isn't validated here: the proxy's
+ * ownership check treats any id that isn't the user's own order as not found.
+ */
+export function orderIdFromPath(pathname: string): string | null {
+  const segments = pathname.replace(/\/+$/, "").split("/");
+  if (segments.length !== 3 || segments[0] !== "" || segments[1] !== "orders")
+    return null;
+  return segments[2] || null;
+}
+
+/** True for the checkout page itself ("/checkout", with or without a trailing slash). */
+export function isCheckoutPath(pathname: string): boolean {
+  return pathname.replace(/\/+$/, "") === "/checkout";
+}

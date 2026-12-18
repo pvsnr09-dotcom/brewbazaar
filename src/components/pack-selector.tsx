@@ -23,6 +23,10 @@ type Props = {
   /** Called with the chosen pack and grind (null for tea) when "Add to cart" is pressed. */
   onAdd?: (pack: Pack, grind: GrindValue | null) => void;
   busy?: boolean;
+  /** Preselect this pack size if it's in stock (e.g. restored after logging in). */
+  initialSizeGrams?: number;
+  /** Preselect this grind (coffee only). There is no default otherwise. */
+  initialGrind?: GrindValue;
 };
 
 const TONE = {
@@ -31,9 +35,10 @@ const TONE = {
   out: "text-brown-muted",
 } as const;
 
-/** 100 g when it's in stock, otherwise the first pack in stock, otherwise none. */
-function defaultPack(packs: Pack[]): Pack | null {
+/** The requested size if in stock, else 100 g if in stock, else the first pack in stock. */
+function defaultPack(packs: Pack[], preferred?: number): Pack | null {
   return (
+    packs.find((p) => p.sizeGrams === preferred && p.stock > 0) ??
     packs.find((p) => p.sizeGrams === 100 && p.stock > 0) ??
     packs.find((p) => p.stock > 0) ??
     null
@@ -45,11 +50,15 @@ export function PackSelector({
   packs,
   onAdd,
   busy = false,
+  initialSizeGrams,
+  initialGrind,
 }: Props) {
   const [packId, setPackId] = useState<string | null>(
-    defaultPack(packs)?.id ?? null,
+    defaultPack(packs, initialSizeGrams)?.id ?? null,
   );
-  const [grind, setGrind] = useState<GrindValue | null>(null);
+  const [grind, setGrind] = useState<GrindValue | null>(
+    productType === "COFFEE" ? (initialGrind ?? null) : null,
+  );
 
   const selected = packs.find((p) => p.id === packId) ?? null;
   const shown = selected ?? packs[0];

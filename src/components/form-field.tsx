@@ -1,7 +1,10 @@
 type Props = {
   label: string;
   name: string;
-  type?: "text" | "email" | "password";
+  type?: "text" | "email" | "password" | "tel";
+  inputMode?: "text" | "numeric" | "tel";
+  maxLength?: number;
+  placeholder?: string;
   autoComplete?: string;
   error?: string;
   hint?: string;
@@ -14,6 +17,9 @@ export function FormField({
   label,
   name,
   type = "text",
+  inputMode,
+  maxLength,
+  placeholder,
   autoComplete,
   error,
   hint,
@@ -36,6 +42,9 @@ export function FormField({
         id={id}
         name={name}
         type={type}
+        inputMode={inputMode}
+        maxLength={maxLength}
+        placeholder={placeholder}
         autoComplete={autoComplete}
         required={required}
         aria-invalid={error ? true : undefined}
