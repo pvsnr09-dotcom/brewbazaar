@@ -29,6 +29,7 @@ export const E2E_USER_ROLES = [
   "donewhen", // tests/e2e/done-when.spec.ts
   "corecart", // core-features: cart saved per user
   "corebuyer", // core-features: checkout and order history
+  "locator", // 7b: "Use my location" on checkout (has a cart line, never places an order)
 ] as const;
 export type E2eUserRole = (typeof E2E_USER_ROLES)[number];
 
@@ -157,6 +158,12 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
   await db.cart.create({
     data: {
       userId: ids.viewer,
+      items: { create: [{ variantId: teaPack, grind: null, quantity: 1 }] },
+    },
+  });
+  await db.cart.create({
+    data: {
+      userId: ids.locator,
       items: { create: [{ variantId: teaPack, grind: null, quantity: 1 }] },
     },
   });
