@@ -72,6 +72,8 @@ export type E2eFixtures = {
   /** 9.2: a tea with a YouTube video ID, and one without. */
   video: { slug: string; videoId: string };
   noVideo: { slug: string };
+  /** 10.1: a tea whose only 100 g batch expires in 20 days (25% off). */
+  markdown: { slug: string };
 };
 
 /** A plain test product with both packs (prices in paise, floor 50% unless given). */
@@ -498,6 +500,21 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
     `E2E No Video Tea ${stamp}`,
   );
 
+  // 10.1: expiry markdown.
+  const markdown = await plainProduct(
+    db,
+    `${E2E_PRODUCT_PREFIX}${stamp}-markdown`,
+    `E2E Markdown Tea ${stamp}`,
+    { stock: [6, 10] },
+  );
+  await db.stockBatch.create({
+    data: {
+      variantId: markdown.variants[0]!.id,
+      quantity: 6,
+      expiresAt: new Date(Date.now() + 20 * 86_400_000),
+    },
+  });
+
   const reviewers = ["reviewer1", "reviewer2", "reviewer3"] as const;
   for (const role of reviewers) {
     await db.user.update({
@@ -569,6 +586,7 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
     cheap: { slug: cheap.slug, name: cheapName },
     video: { slug: video.slug, videoId },
     noVideo: { slug: noVideo.slug },
+    markdown: { slug: markdown.slug },
   };
 }
 

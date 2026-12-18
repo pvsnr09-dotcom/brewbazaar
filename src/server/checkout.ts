@@ -9,6 +9,7 @@ import {
 import { PRICE_BLOCKED_MESSAGE, type PriceViolation } from "@/lib/price-rules";
 import { fieldErrors } from "@/lib/validation/auth";
 import { type CheckoutInput, checkoutSchema } from "@/lib/validation/checkout";
+import { allocateStock, recordAllocations } from "@/server/batches";
 import { priceGuard, recordPriceAlerts } from "@/server/price-guard";
 
 /**
@@ -321,47 +322,46 @@ async function paidOrder(userId: string, input: CheckoutInput, now: Date) {
       checkLines(rows);
       const prices = await guardPrices(tx, rows, now);
 
-      const order = await tx.order.create({
-        data: orderData(userId, input, rows, "PAID", prices),
-        select: { id: true },
-      });
-      await tx.cartItem.deleteMany({ where: { cartId } });
-
-      // Last statement before COMMIT, so the pack rows stay locked as briefly as possible. One
-      // conditional UPDATE for all packs; a pack whose stock is short isn't returned. Under
-      // concurrency Postgres re-checks `stock >= qty` on the latest committed row, so stock
-      // can never go below zero (the DB CHECK stock >= 0 is the backstop).
-      const totals = quantitiesByVariant(rows);
-      const values = Prisma.join(
-        [...totals].map(([id, qty]) => Prisma.sql`(${id}, ${qty}::int)`),
+      // FEFO from unexpired batches, then the unbatched remainder; packs and batches are
+      // locked first, so concurrent checkouts queue and stock never goes below zero.
+      const taken = await allocateStock(
+        tx,
+        rows.map((row) => ({
+          variantId: row.variant.id,
+          quantity: row.quantity,
+        })),
+        now,
       );
-      const updated = await tx.$queryRaw<{ id: string; stock: number }[]>`
-        UPDATE "product_variant" AS v
-        SET "stock" = v."stock" - x.qty
-        FROM (VALUES ${values}) AS x(id, qty)
-        WHERE v."id" = x.id AND v."stock" >= x.qty
-        RETURNING v."id", v."stock"`;
-
-      if (updated.length !== totals.size) {
-        const done = new Set(updated.map((row) => row.id));
-        const missing = new Set(
-          [...totals.keys()].filter((id) => !done.has(id)),
-        );
-        const fresh = await tx.productVariant.findMany({
-          where: { id: { in: [...missing] } },
-          select: { id: true, stock: true },
-        });
-        const stock = new Map(fresh.map((v) => [v.id, v.stock]));
+      if (!taken.ok)
         throw new CheckoutAbort(
           outOfStock(
             shortItems(
               rows,
-              (id) => stock.get(id) ?? 0,
-              (id) => missing.has(id),
+              (id) => taken.available.get(id) ?? 0,
+              (id) =>
+                (quantitiesByVariant(rows).get(id) ?? 0) >
+                (taken.available.get(id) ?? 0),
             ),
           ),
         );
-      }
+
+      const order = await tx.order.create({
+        data: orderData(userId, input, rows, "PAID", prices),
+        select: {
+          id: true,
+          items: { select: { id: true, variantId: true, grind: true } },
+        },
+      });
+      await tx.cartItem.deleteMany({ where: { cartId } });
+      // Cart lines are unique per (pack, grind), so each maps to exactly one order line.
+      const itemIds = rows.map(
+        (row) =>
+          order.items.find(
+            (i) => i.variantId === row.variant.id && i.grind === row.grind,
+          )?.id ?? "",
+      );
+      await recordAllocations(tx, itemIds, taken.allocations);
+
       return {
         orderId: order.id,
         slugs: [...new Set(rows.map((r) => r.variant.product.slug))],

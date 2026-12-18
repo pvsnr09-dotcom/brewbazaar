@@ -66,6 +66,31 @@ export const trackingSchema = z.object({
   ),
 });
 
+/** POST /api/admin/products/[id]/batches: a new expiry batch for one pack. */
+export const batchSchema = z.object({
+  sizeGrams: z.preprocess(
+    (v) => (typeof v === "string" ? Number(v) : v),
+    z.union([z.literal(100), z.literal(250)], {
+      error: "Choose 100 g or 250 g",
+    }),
+  ),
+  quantity: z.preprocess(
+    (v) => (typeof v === "string" && /^\s*\d+\s*$/.test(v) ? Number(v) : v),
+    z
+      .number({ error: "Enter the number of packs" })
+      .int("Enter a whole number of packs")
+      .min(1, "Quantity must be 1–100000")
+      .max(100_000, "Quantity must be 1–100000"),
+  ),
+  expiresOn: z
+    .string({ error: "Enter the expiry date" })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the expiry date")
+    .refine(
+      (d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)),
+      "Enter a real date",
+    ),
+});
+
 /** POST /api/admin/products/[id]/visibility */
 export const visibilitySchema = z.object({
   active: z.boolean({ error: "active must be true or false" }),

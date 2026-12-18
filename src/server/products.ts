@@ -1,6 +1,7 @@
 import type { Prisma, ProductType, RoastLevel } from "@prisma/client";
 import { type CatalogFilters, PAGE_SIZE } from "@/lib/catalog-params";
 import { db } from "@/lib/db";
+import { markdownsFor } from "@/server/batches";
 import { type TasteNote, TASTE_NOTES } from "@/lib/taste-notes";
 import { isSoldOut, lowestPricePaise } from "@/lib/variants";
 
@@ -200,8 +201,12 @@ export async function getFilterOptions(): Promise<FilterOptions> {
 export type ProductPack = {
   id: string;
   sizeGrams: number;
+  /** What the pack costs today: the list price, or the expiry markdown price. */
   pricePaise: number;
+  /** Sellable units: excludes units in expired batches waiting to be written off. */
   stock: number;
+  /** Set only when marked down ("Best before soon"). */
+  markdown?: { listPricePaise: number; percent: number; bestBefore: string };
 };
 
 /**
@@ -210,17 +215,49 @@ export type ProductPack = {
  */
 export async function getProductPacks(
   slug: string,
+  now: Date = new Date(),
 ): Promise<ProductPack[] | null> {
   const row = await db.product.findFirst({
     where: { slug, ...VISIBLE },
     select: {
       variants: {
-        select: { id: true, sizeGrams: true, pricePaise: true, stock: true },
+        select: {
+          id: true,
+          sizeGrams: true,
+          pricePaise: true,
+          stock: true,
+          batches: {
+            where: { expiresAt: { lte: now }, quantity: { gt: 0 } },
+            select: { quantity: true },
+          },
+        },
         orderBy: { sizeGrams: "asc" },
       },
     },
   });
-  return row ? row.variants.map((v) => ({ ...v })) : null;
+  if (!row) return null;
+  // Computed per request (never cached), so a markdown starts and ends on the right day.
+  const markdowns = await markdownsFor(
+    db,
+    row.variants.map((v) => v.id),
+    now,
+  );
+  return row.variants.map(({ batches, ...v }) => {
+    const expired = batches.reduce((s, b) => s + b.quantity, 0);
+    const m = markdowns.get(v.id);
+    return {
+      ...v,
+      stock: Math.max(0, v.stock - expired),
+      ...(m && {
+        pricePaise: m.unitPricePaise,
+        markdown: {
+          listPricePaise: v.pricePaise,
+          percent: m.percent,
+          bestBefore: m.expiresAt.toISOString(),
+        },
+      }),
+    };
+  });
 }
 
 /** Cheap existence check (one indexed lookup) used by the proxy to answer unknown slugs with 404. */

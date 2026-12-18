@@ -2,6 +2,7 @@ import { Prisma, type ProductType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { originCountries } from "@/lib/origin";
 import { priceWarnings } from "@/lib/price-rules";
+import { unitsInBatches } from "@/server/batches";
 import { resolveProductImage } from "@/lib/product-image";
 import {
   type ProductFormData,
@@ -261,7 +262,7 @@ export async function updateProduct(
     select: {
       slug: true,
       imageUrl: true,
-      variants: { select: { sizeGrams: true, pricePaise: true } },
+      variants: { select: { id: true, sizeGrams: true, pricePaise: true } },
     },
   });
   if (!current) return { ok: false, status: 404, error: "not_found" };
@@ -280,6 +281,16 @@ export async function updateProduct(
   const data = parsed.data;
   const confirm = needsConfirm(data, current.variants);
   if (confirm) return confirm;
+  // Total stock can't drop below the units held in expiry batches (Phase 10.1).
+  for (const v of data.variants) {
+    const variant = current.variants.find((c) => c.sizeGrams === v.sizeGrams);
+    if (!variant) continue;
+    const inBatches = await unitsInBatches(db, variant.id);
+    if (v.stock < inBatches)
+      return invalid({
+        [`stock${v.sizeGrams}`]: `Stock can't be less than the ${inBatches} units in expiry batches.`,
+      });
+  }
 
   await db.$transaction([
     db.product.update({

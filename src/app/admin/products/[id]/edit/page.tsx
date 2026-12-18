@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { BatchForm } from "@/components/admin/batch-form";
 import {
   ProductForm,
   type ProductFormValues,
@@ -89,6 +90,18 @@ async function EditProduct({
           initial={toFormValues(product)}
         />
       </div>
+      <section aria-labelledby="batches-heading" className="mt-10">
+        <h2 id="batches-heading" className="font-display text-xl font-semibold">
+          Expiry batches
+        </h2>
+        <p className="mt-1 text-sm text-brown-muted">
+          Each batch adds its packs to the stock above. Orders sell the batch
+          that expires first; expired batches are never sold.
+        </p>
+        <div className="mt-4">
+          <BatchForm productId={product.id} />
+        </div>
+      </section>
     </section>
   );
 }

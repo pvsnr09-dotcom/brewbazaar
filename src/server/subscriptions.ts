@@ -17,6 +17,11 @@ import {
 } from "@/lib/subscriptions";
 import { PRICE_BLOCKED_MESSAGE, type PriceViolation } from "@/lib/price-rules";
 import { fieldErrors } from "@/lib/validation/auth";
+import {
+  type Allocation,
+  allocateStock,
+  recordAllocations,
+} from "@/server/batches";
 import { priceGuard, recordPriceAlerts } from "@/server/price-guard";
 
 /**
@@ -139,16 +144,24 @@ function orderCreate(
   };
 }
 
-/** The conditional decrement: false (and no change) if the pack is short. */
+/** FEFO stock for one line: null (and no change) if the pack is short. */
 async function takeStock(
   tx: Tx,
   variantId: string,
   quantity: number,
-): Promise<boolean> {
-  const updated = await tx.$executeRaw`
-    UPDATE "product_variant" SET "stock" = "stock" - ${quantity}::int
-    WHERE "id" = ${variantId} AND "stock" >= ${quantity}::int`;
-  return updated === 1;
+  now: Date,
+): Promise<Allocation[] | null> {
+  const taken = await allocateStock(tx, [{ variantId, quantity }], now);
+  return taken.ok ? taken.allocations : null;
+}
+
+/** Links the order's single line to the batches its units came from. */
+async function linkBatches(tx: Tx, orderId: string, allocations: Allocation[]) {
+  const item = await tx.orderItem.findFirstOrThrow({
+    where: { orderId },
+    select: { id: true },
+  });
+  await recordAllocations(tx, [item.id], allocations);
 }
 
 function outOfStock(variant: VariantRow): SubscribeFailure {
@@ -274,8 +287,8 @@ export async function subscribe(
         },
         select: { id: true },
       });
-      if (!(await takeStock(tx, variant.id, input.quantity)))
-        throw new SubscribeAbort(outOfStock(variant));
+      const taken = await takeStock(tx, variant.id, input.quantity, startedAt);
+      if (!taken) throw new SubscribeAbort(outOfStock(variant));
       const order = await tx.order.create({
         data: orderCreate(
           userId,
@@ -289,6 +302,7 @@ export async function subscribe(
         ),
         select: { id: true },
       });
+      await linkBatches(tx, order.id, taken);
 
       return {
         ok: true as const,
@@ -458,7 +472,8 @@ async function runOne(id: string, now: Date): Promise<RunOutcome> {
     }
 
     // Stock first: if the pack is short, the UPDATE changes nothing and the month is skipped.
-    if (!(await takeStock(tx, variant.id, sub.quantity))) return skip();
+    const taken = await takeStock(tx, variant.id, sub.quantity, now);
+    if (!taken) return skip();
     const order = await tx.order.create({
       data: orderCreate(
         sub.userId,
@@ -472,6 +487,7 @@ async function runOne(id: string, now: Date): Promise<RunOutcome> {
       ),
       select: { id: true },
     });
+    await linkBatches(tx, order.id, taken);
     await tx.subscription.update({
       where: { id },
       data: { lastRunAt: now, lastResult: ORDER_PLACED, nextRunAt },

@@ -16,7 +16,16 @@ export type Pack = {
   sizeGrams: number;
   pricePaise: number;
   stock: number;
+  markdown?: { listPricePaise: number; percent: number; bestBefore: string };
 };
+
+function bestBeforeMonth(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
+}
 
 type Props = {
   productType: ProductTypeValue;
@@ -109,11 +118,29 @@ export function PackSelector({
 
       {shown && (
         <div aria-live="polite">
+          {shown.markdown && (
+            <p
+              data-testid="best-before-badge"
+              className="mb-1 inline-block rounded-full bg-coffee/10 px-3 py-1 text-xs font-semibold text-coffee"
+            >
+              Best before soon · {shown.markdown.percent}% off · best before{" "}
+              {bestBeforeMonth(shown.markdown.bestBefore)}
+            </p>
+          )}
           <p
             className="font-display text-3xl font-semibold"
             data-testid="product-price"
           >
             {formatPrice(shown.pricePaise)}
+            {shown.markdown && (
+              <s
+                className="ml-3 text-lg font-normal text-brown-muted"
+                data-testid="product-list-price"
+              >
+                <span className="sr-only">was </span>
+                {formatPrice(shown.markdown.listPricePaise)}
+              </s>
+            )}
           </p>
           <p
             className={`text-sm font-medium ${TONE[stockState(shown.stock).tone]}`}

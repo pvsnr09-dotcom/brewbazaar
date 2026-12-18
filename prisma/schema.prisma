@@ -170,6 +170,7 @@ model ProductVariant {
   orderItems    OrderItem[]
   subscriptions Subscription[]
   priceAlerts   PriceAlert[]
+  batches       StockBatch[]
 
   @@unique([productId, sizeGrams])
   @@map("product_variant")
@@ -244,8 +245,9 @@ model OrderItem {
   /// > 0 (DB CHECK).
   quantity       Int
 
-  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  order       Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant     ProductVariant?  @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  allocations OrderItemBatch[]
 
   @@index([orderId])
   @@index([variantId])
@@ -375,4 +377,40 @@ model OrderStatusEvent {
 
   @@index([orderId, at])
   @@map("order_status_event")
+}
+
+// Phase 10.1: expiry batches. ProductVariant.stock stays the total and is always changed in
+// the same transaction as the batches; stock not in any batch is the "unbatched" remainder.
+model StockBatch {
+  id                 String    @id @default(cuid())
+  variantId          String    @map("variant_id")
+  /// >= 0 (DB CHECK).
+  quantity           Int
+  expiresAt          DateTime  @map("expires_at")
+  receivedAt         DateTime  @default(now()) @map("received_at")
+  /// Units the daily cron set aside after expiry (never deleted).
+  writtenOffQuantity Int       @default(0) @map("written_off_quantity")
+  writtenOffAt       DateTime? @map("written_off_at")
+
+  variant     ProductVariant   @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  allocations OrderItemBatch[]
+
+  @@index([variantId, expiresAt])
+  @@map("stock_batch")
+}
+
+/// Which batches an order line took its units from (so a cancel puts them back there).
+model OrderItemBatch {
+  id          String @id @default(cuid())
+  orderItemId String @map("order_item_id")
+  batchId     String @map("batch_id")
+  /// > 0 (DB CHECK).
+  quantity    Int
+
+  orderItem OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  batch     StockBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([orderItemId])
+  @@index([batchId])
+  @@map("order_item_batch")
 }
