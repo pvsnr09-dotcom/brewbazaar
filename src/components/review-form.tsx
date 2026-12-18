@@ -142,6 +142,9 @@ export function ReviewForm({
           rows={4}
           maxLength={REVIEW_BODY_MAX}
           value={text}
+          // Read-only until hydrated: text typed before React takes over would be merged with
+          // the prefilled review when it hydrates.
+          readOnly={!hydrated}
           onChange={(event) => setText(event.target.value)}
           aria-invalid={errors.body ? true : undefined}
           aria-describedby={`review-body-hint${errors.body ? " review-body-error" : ""}`}

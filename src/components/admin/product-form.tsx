@@ -258,6 +258,8 @@ export function ProductForm({
               name="name"
               value={name}
               maxLength={80}
+              // Read-only until hydrated, so early typing isn't merged on hydration.
+              readOnly={!hydrated}
               data-testid="product-name"
               onChange={(event) => {
                 setName(event.target.value);
@@ -281,6 +283,8 @@ export function ProductForm({
                 name="slug"
                 value={slug}
                 maxLength={60}
+                // Read-only until hydrated, so early typing isn't merged on hydration.
+                readOnly={!hydrated}
                 data-testid="product-slug"
                 onChange={(event) => {
                   setSlugEdited(true);
