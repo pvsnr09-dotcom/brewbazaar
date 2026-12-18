@@ -373,8 +373,8 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 
 **Gate**
 
-- [ ] Filter p95 < 300 ms with 1,000 synthetic products (generated into the test DB; measured against a local production build)
-- [ ] All tests above pass; CI green
+- [x] Filter p95 < 300 ms with 1,000 synthetic products (generated into the test DB; measured against a local production build)
+- [x] All tests above pass; CI green
 
 ### Phase 4: Cart, checkout and orders
 
