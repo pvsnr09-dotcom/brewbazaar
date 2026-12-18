@@ -24,5 +24,8 @@ export async function POST(request: NextRequest) {
   const result = await createProduct(await readJson(request));
   if (!result.ok) return json(result, result.status);
   expireProductCaches([result.slug]);
-  return json({ id: result.id, slug: result.slug }, 201);
+  return json(
+    { id: result.id, slug: result.slug, aiCheck: result.aiCheck },
+    201,
+  );
 }

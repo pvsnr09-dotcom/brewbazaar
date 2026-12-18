@@ -2,6 +2,11 @@ import { Prisma, type ProductType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { originCountries } from "@/lib/origin";
 import { priceWarnings } from "@/lib/price-rules";
+import {
+  AI_UNAVAILABLE_MESSAGE,
+  checkPriceWithAi,
+  similarPrices,
+} from "@/server/ai-price-check";
 import { unitsInBatches } from "@/server/batches";
 import { resolveProductImage } from "@/lib/product-image";
 import {
@@ -136,7 +141,13 @@ export function isProductId(value: string): boolean {
 }
 
 export type SaveResult =
-  | { ok: true; id: string; slug: string }
+  | {
+      ok: true;
+      id: string;
+      slug: string;
+      /** The AI price check: "checked", "unavailable" (rules only) or "skipped" (no price change). */
+      aiCheck: "checked" | "unavailable" | "skipped";
+    }
   | {
       ok: false;
       status: 400;
@@ -177,10 +188,13 @@ const SLUG_TAKEN: SaveResult = {
  * Price warnings that need the "Confirm" tick (Phase 9.1): 250 g per gram >= 100 g per gram, or
  * a price change of more than 50%. Not ticked → the save is refused with the reasons shown.
  */
-function needsConfirm(
+async function needsConfirm(
   data: ProductFormData,
-  previous: { sizeGrams: number; pricePaise: number }[],
-): SaveResult | null {
+  previous: { id?: string; sizeGrams: number; pricePaise: number }[],
+): Promise<{
+  result: SaveResult | null;
+  aiCheck: "checked" | "unavailable" | "skipped";
+}> {
   const before = (size: number) =>
     previous.find((v) => v.sizeGrams === size)?.pricePaise ?? null;
   const warnings = priceWarnings({
@@ -189,10 +203,49 @@ function needsConfirm(
     previous100: before(100),
     previous250: before(250),
   });
-  if (warnings.length === 0 || data.confirmPrice) return null;
-  return invalid({
-    confirmPrice: `${warnings.join(" ")} Tick "Confirm" to save anyway.`,
-  });
+
+  // Layer 2: an AI second opinion on every pack whose price is new or changed (never blocks
+  // on its own; unavailable → rules only).
+  const changed = data.variants.filter(
+    (v) => before(v.sizeGrams) !== v.pricePaise,
+  );
+  let aiCheck: "checked" | "unavailable" | "skipped" = "skipped";
+  if (changed.length > 0) {
+    const checks = await Promise.all(
+      changed.map(async (v) =>
+        checkPriceWithAi({
+          productType: data.type,
+          origin: data.origin,
+          sizeGrams: v.sizeGrams,
+          pricePaise: v.pricePaise,
+          minPricePaise: v.minPricePaise,
+          similar: await similarPrices(
+            data.type,
+            v.sizeGrams,
+            previous.find((p) => p.sizeGrams === v.sizeGrams)?.id,
+          ),
+        }),
+      ),
+    );
+    aiCheck = checks.some((c) => c.status === "unavailable")
+      ? "unavailable"
+      : "checked";
+    checks.forEach((c, i) => {
+      if (c.status === "checked" && c.suspicious)
+        warnings.push(`AI check (${changed[i]!.sizeGrams} g): ${c.reason}`);
+    });
+    // Shown with any rule warning, so the admin knows the AI didn't weigh in.
+    if (aiCheck === "unavailable" && warnings.length > 0)
+      warnings.push(`${AI_UNAVAILABLE_MESSAGE}.`);
+  }
+  if (warnings.length === 0 || data.confirmPrice)
+    return { result: null, aiCheck };
+  return {
+    result: invalid({
+      confirmPrice: `${warnings.join(" ")} Tick "Confirm" to save anyway.`,
+    }),
+    aiCheck,
+  };
 }
 
 function productColumns(data: ProductFormData, imageUrl: string) {
@@ -224,7 +277,7 @@ export async function createProduct(body: unknown): Promise<SaveResult> {
     select: { id: true },
   });
   if (existing) return SLUG_TAKEN;
-  const confirm = needsConfirm(data, []);
+  const { result: confirm, aiCheck } = await needsConfirm(data, []);
   if (confirm) return confirm;
 
   try {
@@ -240,7 +293,7 @@ export async function createProduct(body: unknown): Promise<SaveResult> {
       },
       select: { id: true, slug: true },
     });
-    return { ok: true, ...product };
+    return { ok: true, ...product, aiCheck };
   } catch (error) {
     // Two admins saving the same new slug at once: the unique index decides.
     if (isUniqueViolation(error)) return SLUG_TAKEN;
@@ -279,7 +332,10 @@ export async function updateProduct(
   const parsed = parseProductForm(body, "edit");
   if (!parsed.success) return invalid(parsed.fieldErrors);
   const data = parsed.data;
-  const confirm = needsConfirm(data, current.variants);
+  const { result: confirm, aiCheck } = await needsConfirm(
+    data,
+    current.variants,
+  );
   if (confirm) return confirm;
   // Total stock can't drop below the units held in expiry batches (Phase 10.1).
   for (const v of data.variants) {
@@ -319,7 +375,7 @@ export async function updateProduct(
       }),
     ),
   ]);
-  return { ok: true, id, slug: current.slug };
+  return { ok: true, id, slug: current.slug, aiCheck };
 }
 
 /** Hides (false) or shows (true) a product. Returns its slug, or null if it doesn't exist. */

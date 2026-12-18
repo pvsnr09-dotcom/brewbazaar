@@ -132,10 +132,13 @@ export function ProductForm({
   mode,
   productId,
   initial,
+  aiAvailable = true,
 }: {
   mode: "create" | "edit";
   productId?: string;
   initial: ProductFormValues;
+  /** false: no AI key on the server, so saves get the rules check only. */
+  aiAvailable?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initial.name);
@@ -594,6 +597,14 @@ export function ProductForm({
             />
             Confirm: these prices are right, even if they look unusual
           </label>
+          {!aiAvailable && (
+            <p
+              className="mt-1 text-xs text-brown-muted"
+              data-testid="ai-check-unavailable"
+            >
+              AI check unavailable; rules check only.
+            </p>
+          )}
           {errors.confirmPrice && (
             <p
               id="product-confirmPrice-error"

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { aiMode } from "@/server/ai/config";
 import { BatchForm } from "@/components/admin/batch-form";
 import {
   ProductForm,
@@ -88,6 +89,7 @@ async function EditProduct({
           mode="edit"
           productId={product.id}
           initial={toFormValues(product)}
+          aiAvailable={aiMode() !== "off"}
         />
       </div>
       <section aria-labelledby="batches-heading" className="mt-10">

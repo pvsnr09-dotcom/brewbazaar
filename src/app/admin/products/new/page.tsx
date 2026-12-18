@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { aiMode } from "@/server/ai/config";
 import {
   EMPTY_PRODUCT_FORM,
   ProductForm,
@@ -32,7 +33,11 @@ async function NewProduct() {
         Add a product
       </h1>
       <div className="mt-6">
-        <ProductForm mode="create" initial={EMPTY_PRODUCT_FORM} />
+        <ProductForm
+          mode="create"
+          initial={EMPTY_PRODUCT_FORM}
+          aiAvailable={aiMode() !== "off"}
+        />
       </div>
     </section>
   );

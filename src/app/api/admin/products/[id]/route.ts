@@ -31,5 +31,5 @@ export async function PATCH(
   );
   if (!result.ok) return json(result, result.status);
   expireProductCaches([result.slug]);
-  return json({ id: result.id, slug: result.slug });
+  return json({ id: result.id, slug: result.slug, aiCheck: result.aiCheck });
 }

@@ -3,7 +3,7 @@
  * from its own inputs; integration tests can replace it per task (bad output, a failure, a reply
  * that obeys a prompt injection…) with setAiStub. No network calls.
  */
-export type AiTask = "review-summary" | "taste-match";
+export type AiTask = "review-summary" | "taste-match" | "price-check";
 
 export type StubInput = { prompt: string; attempt: number };
 export type StubFn = (input: StubInput) => unknown;

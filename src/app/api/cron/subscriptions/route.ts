@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { json } from "@/server/auth/http";
 import { isCronAuthorised } from "@/server/cron-auth";
 import { expireProductCaches } from "@/server/catalog";
+import { scanCatalogPrices } from "@/server/ai-price-check";
 import { writeOffExpired } from "@/server/batches";
 import { runDueSubscriptions } from "@/server/subscriptions";
 
@@ -34,5 +35,7 @@ export async function GET(request: NextRequest) {
     skipped: summary.skipped,
     failed: summary.failed,
     writtenOffBatches: writtenOff.length,
+    // null: AI unavailable (no key), rules check only.
+    aiPriceAlerts: await scanCatalogPrices(now),
   });
 }
