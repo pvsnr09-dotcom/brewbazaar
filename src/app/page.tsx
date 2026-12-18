@@ -20,6 +20,12 @@ export default function HomePage() {
         >
           Browse the shop
         </Link>
+        <Link
+          href="/taste-match"
+          className="mt-8 ml-3 inline-flex items-center rounded-full border border-brown px-6 py-3 font-semibold hover:bg-brown/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brown"
+        >
+          Find your match
+        </Link>
       </section>
 
       <section

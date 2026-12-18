@@ -8,7 +8,14 @@
  *     reply must pass the strict summary schema (2–3 sentences, 3–4 "Aspect: value" tags).
  *     Reports pass count, attempts, tokens and the estimated cost.
  *
- * No database access: the review sets are built in this file.
+ *   npm run ai:gates -- taste [--runs 20]
+ *     7d: the taste match on the real catalogue (DATABASE_URL, read-only), cycling through answer
+ *     combinations. Gates: p95 < 8 s over the first 10 runs, and 0 invented or out-of-stock picks
+ *     over 20 runs (every suggestion is re-checked against the database right after the run).
+ *     Also reports how often the rule-based fallback was needed, tokens and cost. It calls the
+ *     server code directly because the public API allows only 10 quizzes per hour per IP.
+ *
+ * The summaries command needs no database: its review sets are built in this file.
  */
 import type { AiUsage } from "../src/server/ai/generate";
 
@@ -173,6 +180,70 @@ async function summaries() {
   if (passed < SETS.length) process.exitCode = 1;
 }
 
+async function taste(runs: number) {
+  const { matchTaste } = await import("../src/server/taste-match");
+  const { TASTE_NOTES } = await import("../src/lib/taste-notes");
+  const { percentile } = await import("./lib/bench-args");
+  const { db } = await import("../src/lib/db");
+  const strengths = ["strong", "light"] as const;
+  const milks = ["milk", "black"] as const;
+  const usage: AiUsage = { inputTokens: 0, outputTokens: 0 };
+  const times: number[] = [];
+  let bad = 0;
+  let fallbacks = 0;
+  try {
+    for (let i = 0; i < runs; i += 1) {
+      const answers = {
+        strength: strengths[i % 2]!,
+        milk: milks[Math.floor(i / 2) % 2]!,
+        flavour: TASTE_NOTES[(i * 7) % TASTE_NOTES.length]!,
+      };
+      const started = performance.now();
+      const result = await matchTaste(answers);
+      times.push(performance.now() - started);
+      usage.inputTokens += result.meta.usage.inputTokens;
+      usage.outputTokens += result.meta.usage.outputTokens;
+      if (result.source !== "ai") fallbacks += 1;
+      const slugs = result.suggestions.map((s) => s.slug);
+      const live = await db.product.findMany({
+        where: {
+          slug: { in: slugs },
+          isActive: true,
+          variants: { some: { stock: { gt: 0 } } },
+        },
+        select: { slug: true },
+      });
+      const ok =
+        slugs.length === 2 && new Set(slugs).size === 2 && live.length === 2;
+      if (!ok) bad += 1;
+      console.log(
+        `${String(i + 1).padStart(2)}. ${answers.strength}/${answers.milk}/${answers.flavour}: ` +
+          `${result.source}${result.meta.aiReason ? ` (${result.meta.aiReason})` : ""}, ` +
+          `${(times.at(-1)! / 1000).toFixed(1)} s, ${slugs.join(" + ")}${ok ? "" : "  <-- INVALID"}`,
+      );
+    }
+  } finally {
+    await db.$disconnect();
+  }
+  const first10 = [...times.slice(0, 10)].sort((a, b) => a - b);
+  const p95 = percentile(first10, 95);
+  const model = process.env.AI_MODEL?.trim() ?? "";
+  const cost = costUsd(model, usage);
+  console.log(
+    `Latency over the first 10 runs: p50 ${(percentile(first10, 50) / 1000).toFixed(1)} s, p95 ${(p95 / 1000).toFixed(1)} s (gate < 8 s: ${p95 < 8000 ? "PASS" : "FAIL"}).`,
+  );
+  console.log(
+    `Invented or out-of-stock picks: ${bad} of ${runs} runs (gate 0: ${bad === 0 ? "PASS" : "FAIL"}). Rule-based fallback used: ${fallbacks} of ${runs}.`,
+  );
+  console.log(
+    `Tokens: ${usage.inputTokens} in, ${usage.outputTokens} out. ` +
+      (cost === null
+        ? "No price on file for this model."
+        : `Estimated cost: $${cost.toFixed(4)} total, $${(cost / runs).toFixed(5)} per quiz.`),
+  );
+  if (p95 >= 8000 || bad > 0) process.exitCode = 1;
+}
+
 async function main() {
   const { aiMode } = await import("../src/server/ai/config");
   if (aiMode() !== "anthropic") {
@@ -184,7 +255,14 @@ async function main() {
   }
   const command = process.argv[2];
   if (command === "summaries") return summaries();
-  console.log("Usage: npm run ai:gates -- summaries");
+  if (command === "taste") {
+    const index = process.argv.indexOf("--runs");
+    const runs = index === -1 ? 20 : Number(process.argv[index + 1]);
+    if (!Number.isInteger(runs) || runs < 10)
+      throw new Error("--runs needs a whole number of at least 10.");
+    return taste(runs);
+  }
+  console.log("Usage: npm run ai:gates -- summaries | taste [--runs 20]");
   process.exitCode = 1;
 }
 
