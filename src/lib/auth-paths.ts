@@ -2,7 +2,7 @@
 
 export type ProtectedArea = "user" | "admin";
 
-const USER_AREAS = ["/cart", "/checkout", "/orders", "/account"];
+const USER_AREAS = ["/cart", "/checkout", "/orders", "/account", "/subscribe"];
 const ADMIN_AREA = "/admin";
 
 function isUnder(path: string, base: string): boolean {

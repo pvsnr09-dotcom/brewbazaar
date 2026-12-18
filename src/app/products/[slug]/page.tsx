@@ -141,6 +141,13 @@ async function ProductDetails({
               initialSizeGrams={selection.size}
               initialGrind={selection.grind}
             />
+            <Link
+              href={`/subscribe/${product.slug}`}
+              data-testid="subscribe-link"
+              className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-brown px-6 font-semibold hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brown"
+            >
+              Subscribe monthly
+            </Link>
           </div>
         </div>
 

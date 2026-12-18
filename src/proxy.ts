@@ -112,6 +112,7 @@ export const config = {
     "/checkout/:path*",
     "/orders/:path*",
     "/account/:path*",
+    "/subscribe/:path*",
     "/admin/:path*",
   ],
 };
