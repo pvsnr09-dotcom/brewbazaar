@@ -99,3 +99,24 @@ export async function readJson(
     return undefined;
   }
 }
+
+/**
+ * Server-side role check for admin route handlers (the proxy doesn't cover /api):
+ * cross-site POST/PATCH → 403, logged out → 401, any role but ADMIN → 403.
+ * Returns the admin user, or the response to send.
+ */
+export async function requireAdminApi(
+  request: NextRequest,
+): Promise<
+  | { ok: true; user: NonNullable<Awaited<ReturnType<typeof userFromRequest>>> }
+  | { ok: false; response: NextResponse }
+> {
+  if (request.method !== "GET" && isCrossSite(request))
+    return { ok: false, response: json({ error: "forbidden" }, 403) };
+  const user = await userFromRequest(request);
+  if (!user)
+    return { ok: false, response: json({ error: "unauthenticated" }, 401) };
+  if (user.role !== "ADMIN")
+    return { ok: false, response: json({ error: "forbidden" }, 403) };
+  return { ok: true, user };
+}

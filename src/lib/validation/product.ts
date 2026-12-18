@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { RUPEES_PATTERN, rupeesToPaise } from "@/lib/money";
+import { MAX_SLUG_LENGTH } from "@/lib/slug";
 import { TASTE_NOTES } from "@/lib/taste-notes";
 
 // Shared by the seed-data tests and (Phase 5) the admin product form.
@@ -116,3 +118,243 @@ export const productSchema = z
 
 export type ProductInput = z.input<typeof productSchema>;
 export type ProductData = z.output<typeof productSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Admin product form (Phase 5). The same function validates in the browser (before sending) and
+// on the server (route handlers), so both give identical messages. Prices are typed in rupees
+// and converted to integer paise here, without floating-point maths.
+// ---------------------------------------------------------------------------------------------
+
+export const MAX_STOCK = 100_000;
+
+/** Fields of the admin form; error messages are keyed by these names. */
+export type ProductFormField =
+  | "name"
+  | "slug"
+  | "type"
+  | "origin"
+  | "description"
+  | "tasteNotes"
+  | "roastLevel"
+  | "imageUrl"
+  | "brewWaterMl"
+  | "brewTempC"
+  | "brewTimeSec"
+  | "price100"
+  | "stock100"
+  | "price250"
+  | "stock250";
+
+/** "" and whitespace become undefined, so "required" messages show instead of type errors. */
+const blankToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
+function wholeNumber(label: string, min: number, max: number, unit = "") {
+  const range = `${min}–${max}${unit}`;
+  return z.preprocess(
+    (value) => {
+      const v = blankToUndefined(value);
+      return typeof v === "string" && /^\s*\d+\s*$/.test(v) ? Number(v) : v;
+    },
+    z
+      .number({ error: `Enter the ${label} (${range})` })
+      .int(`Enter a whole number for the ${label}`)
+      .min(min, `The ${label} must be ${range}`)
+      .max(max, `The ${label} must be ${range}`),
+  );
+}
+
+function rupeePrice(pack: string) {
+  return z.preprocess(
+    (value) => (typeof value === "number" ? String(value) : value),
+    z
+      .string({ error: `Enter the ${pack} price in rupees` })
+      .trim()
+      .min(1, `Enter the ${pack} price in rupees`)
+      .regex(
+        RUPEES_PATTERN,
+        `Enter the ${pack} price in rupees, e.g. 349 or 349.50`,
+      )
+      .transform((rupees) => rupeesToPaise(rupees) ?? 0)
+      .refine((paise) => paise > 0, `The ${pack} price must be more than ₹0`),
+  );
+}
+
+const productFormBase = z.object({
+  name: z
+    .string({ error: "Name is required" })
+    .trim()
+    .min(2, "Name must be at least 2 characters")
+    .max(80, "Name must be at most 80 characters"),
+  slug: z
+    .string()
+    .trim()
+    .max(MAX_SLUG_LENGTH, `Slug must be at most ${MAX_SLUG_LENGTH} characters`)
+    .regex(
+      SLUG_PATTERN,
+      "Slug must be kebab-case: lowercase letters, digits and single hyphens",
+    )
+    .optional(),
+  type: z.enum(PRODUCT_TYPES, { error: "Choose tea or coffee" }),
+  origin: z
+    .string({ error: "Origin is required" })
+    .trim()
+    .min(2, "Origin is required, e.g. India, Darjeeling")
+    .max(80, "Origin must be at most 80 characters"),
+  description: z
+    .string({ error: "Description is required" })
+    .trim()
+    .min(10, "Description must be at least 10 characters")
+    .max(600, "Description must be at most 600 characters"),
+  tasteNotes: z
+    .array(z.enum(TASTE_NOTES, { error: "Pick taste notes from the list" }), {
+      error: "Pick 2 to 6 taste notes",
+    })
+    .min(2, "Pick at least 2 taste notes")
+    .max(6, "Pick at most 6 taste notes")
+    .refine(
+      (notes) => new Set(notes).size === notes.length,
+      "Taste notes must not repeat",
+    ),
+  roastLevel: z.preprocess(
+    (value) => blankToUndefined(value) ?? null,
+    z.enum(ROAST_LEVELS, { error: "Choose a roast level" }).nullable(),
+  ),
+  imageUrl: z.preprocess(
+    (value) => blankToUndefined(value) ?? null,
+    z
+      .string()
+      .trim()
+      .max(500, "Image URL must be at most 500 characters")
+      .refine(isHttpsUrl, "Image URL must be a full https:// address")
+      .nullable(),
+  ),
+  brewWaterMl: wholeNumber("water amount", 50, 1000, " ml"),
+  brewTempC: wholeNumber("temperature", 60, 100, " °C"),
+  brewTimeSec: wholeNumber("steeping time", 30, 600, " s"),
+  price100: rupeePrice("100 g"),
+  stock100: wholeNumber("100 g stock", 0, MAX_STOCK),
+  price250: rupeePrice("250 g"),
+  stock250: wholeNumber("250 g stock", 0, MAX_STOCK),
+});
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.includes(".");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Rules that compare fields (roast for coffee, 250 g vs 100 g price). They're checked on the raw
+ * input, not in a superRefine, because Zod skips an object's refinements whenever any single field
+ * fails, and the admin should see every problem at once.
+ */
+function crossFieldErrors(
+  input: unknown,
+): Partial<Record<ProductFormField, string>> {
+  const raw =
+    input && typeof input === "object"
+      ? (input as Record<string, unknown>)
+      : {};
+  const errors: Partial<Record<ProductFormField, string>> = {};
+  const roast = typeof raw.roastLevel === "string" ? raw.roastLevel.trim() : "";
+  if (raw.type === "COFFEE" && roast === "")
+    errors.roastLevel = "Coffee needs a roast level";
+
+  const paise = (value: unknown) =>
+    typeof value === "string"
+      ? rupeesToPaise(value)
+      : typeof value === "number"
+        ? rupeesToPaise(String(value))
+        : null;
+  const price100 = paise(raw.price100);
+  const price250 = paise(raw.price250);
+  if (price100 && price250) {
+    if (price250 <= price100)
+      errors.price250 = "The 250 g price must be more than the 100 g price";
+    else if (price250 >= MAX_250G_PRICE_RATIO * price100)
+      errors.price250 = `The 250 g price must be less than ${MAX_250G_PRICE_RATIO}× the 100 g price`;
+  }
+  return errors;
+}
+
+/** A validated admin form, ready to save. Money is integer paise. */
+export type ProductFormData = {
+  name: string;
+  /** Present on create only; slugs never change after creation. */
+  slug?: string;
+  type: (typeof PRODUCT_TYPES)[number];
+  origin: string;
+  description: string;
+  tasteNotes: (typeof TASTE_NOTES)[number][];
+  /** null for tea (any roast sent for a tea is dropped). */
+  roastLevel: (typeof ROAST_LEVELS)[number] | null;
+  /** An https URL, or null for "use the built-in image". */
+  imageUrl: string | null;
+  brewWaterMl: number;
+  brewTempC: number;
+  brewTimeSec: number;
+  variants: [
+    { sizeGrams: 100; pricePaise: number; stock: number },
+    { sizeGrams: 250; pricePaise: number; stock: number },
+  ];
+};
+
+export type ProductFormResult =
+  | { success: true; data: ProductFormData }
+  | { success: false; fieldErrors: Partial<Record<ProductFormField, string>> };
+
+/**
+ * Validates the admin product form. "create" requires a slug (the form fills it from the name).
+ * "edit" drops the slug from the result: callers reject a slug that differs from the stored one.
+ */
+export function parseProductForm(
+  input: unknown,
+  mode: "create" | "edit",
+): ProductFormResult {
+  const result = productFormBase.safeParse(input ?? {});
+  const fieldErrors: Partial<Record<ProductFormField, string>> = {};
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      const field = String(issue.path[0] ?? "name") as ProductFormField;
+      fieldErrors[field] ??= issue.message;
+    }
+  }
+  for (const [field, message] of Object.entries(crossFieldErrors(input)))
+    fieldErrors[field as ProductFormField] ??= message;
+  if (mode === "create") {
+    const raw =
+      input && typeof input === "object" && "slug" in input
+        ? (input as { slug: unknown }).slug
+        : undefined;
+    if (typeof raw !== "string" || raw.trim() === "")
+      fieldErrors.slug ??= "Slug is required (it's made from the name)";
+  }
+  if (!result.success || Object.keys(fieldErrors).length > 0)
+    return { success: false, fieldErrors };
+
+  const form = result.data;
+  return {
+    success: true,
+    data: {
+      name: form.name,
+      ...(mode === "create" && form.slug ? { slug: form.slug } : {}),
+      type: form.type,
+      origin: form.origin,
+      description: form.description,
+      tasteNotes: form.tasteNotes,
+      roastLevel: form.type === "TEA" ? null : form.roastLevel,
+      imageUrl: form.imageUrl,
+      brewWaterMl: form.brewWaterMl,
+      brewTempC: form.brewTempC,
+      brewTimeSec: form.brewTimeSec,
+      variants: [
+        { sizeGrams: 100, pricePaise: form.price100, stock: form.stock100 },
+        { sizeGrams: 250, pricePaise: form.price250, stock: form.stock250 },
+      ],
+    },
+  };
+}

@@ -121,8 +121,41 @@ function productSvg(product: SeedProduct): string {
   ].join("\n");
 }
 
+/**
+ * Generic images for products added in the admin without an image URL (Phase 5): one for tea and
+ * one per coffee roast, named like src/lib/product-image.ts expects. Committed, so the app never
+ * writes files at runtime.
+ */
+function placeholders(): { file: string; svg: string }[] {
+  const make = (
+    slug: string,
+    type: SeedProduct["type"],
+    roastLevel: SeedProduct["roastLevel"],
+  ) => ({
+    file: `${slug}.svg`,
+    svg: productSvg({
+      slug,
+      name: "BrewBazaar",
+      type,
+      roastLevel,
+    } as SeedProduct),
+  });
+  return [
+    make("_placeholder-tea", "TEA", null),
+    ...(Object.keys(ROAST_COLOURS) as RoastLevel[]).map((roast) =>
+      make(
+        `_placeholder-coffee-${roast.toLowerCase().replace("_", "-")}`,
+        "COFFEE",
+        roast,
+      ),
+    ),
+  ];
+}
+
 function main() {
   mkdirSync(OUT_DIR, { recursive: true });
+  for (const { file, svg } of placeholders())
+    writeFileSync(join(OUT_DIR, file), svg);
   let largest = 0;
   for (const product of products) {
     const svg = productSvg(product);
