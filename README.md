@@ -125,21 +125,21 @@ The extras from the brief (Phase 7; details and measurements in [docs/phase-7-re
 
 **Try them on the live site** (https://brewbazaar.vercel.app). Sign up first: pay with the test card `4242 4242 4242 4242`, any future expiry and any 3-digit code (`4000 0000 0000 0002` is always declined).
 
-| Extra              | How to try it                                                                                                                                                                                               |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 7a Roles           | Logged out, open `/orders` or `/account`: you land on the login page. Logged in as a normal user, open `/admin`: "Page not found".                                                                          |
-| 7b Use my location | Add something to the cart, go to `/checkout`, press **Use my location** and allow it: city, state and pincode fill in.                                                                                      |
-| 7c Reviews         | Buy a product, then open its page: the review form appears (others see "Only customers who bought this can review."). The AI summary needs an API key, which isn't set on the live site, so it isn't shown. |
-| 7d Taste match     | `/taste-match` (also in the header): answer 3 questions, get 2 products with tips. Without an API key the live site uses the labelled rule-based matcher.                                                   |
-| 7e Subscriptions   | On any product page press **Subscribe monthly**, choose a pack (and grind), address and test card: the first order is placed, and `/account` lists the subscription with Cancel.                            |
-| Brewing guide      | Any product page, under "Brewing guide".                                                                                                                                                                    |
-| 9.1 Wrong-price guard | Every order path re-prices from the DB; a pack below its minimum or ₹50, or >70% total discount, is blocked ("This item can't be bought right now…") and logged at `/admin/price-alerts`. Admin price edits over 50% need **Confirm**. |
-| 9.2 Product video  | Admin pastes a YouTube link on the product form; the page shows "Watch how it's brewed" below the brewing guide and loads YouTube only after **Play**. No seed product has a video yet. |
-| 9.3 Order tracking | `/admin/orders/<id>`: **Move to …** one step at a time and courier details. Customers see a dated timeline on their order and can **Cancel order** while it is Placed (stock goes back). |
-| 10.1 Expiry batches | Add batches on the admin product form; orders sell the soonest-expiring batch and never an expired one. Packs ≤ 60/30 days from expiry show "Best before soon" at 10%/25% off; `/admin/expiry` lists 90-day risk. |
-| 10.2 AI price check | Saving a price asks the AI for a second opinion and the daily cron scans the catalogue. No `ANTHROPIC_API_KEY` is set on the live site, so it shows "AI check unavailable; rules check only" and never blocks on AI. |
-| Coupons            | `/offers` (in the header) lists codes WELCOME10, SAVE100 (₹100 off ≥ ₹999), TEA15 (15% off ≥ ₹499); apply one in the cart. Admins manage them at `/admin/coupons`. |
-| Chatbot            | **Help & chat** (bottom right): suggests real products, answers product questions from our data, and opens support tickets (`/account/tickets`, `/admin/tickets`). Runs in rule-based "Quick help mode" until `ANTHROPIC_API_KEY` is set. |
+| Extra                 | How to try it                                                                                                                                                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 7a Roles              | Logged out, open `/orders` or `/account`: you land on the login page. Logged in as a normal user, open `/admin`: "Page not found".                                                                                                        |
+| 7b Use my location    | Add something to the cart, go to `/checkout`, press **Use my location** and allow it: city, state and pincode fill in.                                                                                                                    |
+| 7c Reviews            | Buy a product, then open its page: the review form appears (others see "Only customers who bought this can review."). The AI summary needs an API key, which isn't set on the live site, so it isn't shown.                               |
+| 7d Taste match        | `/taste-match` (also in the header): answer 3 questions, get 2 products with tips. Without an API key the live site uses the labelled rule-based matcher.                                                                                 |
+| 7e Subscriptions      | On any product page press **Subscribe monthly**, choose a pack (and grind), address and test card: the first order is placed, and `/account` lists the subscription with Cancel.                                                          |
+| Brewing guide         | Any product page, under "Brewing guide".                                                                                                                                                                                                  |
+| 9.1 Wrong-price guard | Every order path re-prices from the DB; a pack below its minimum or ₹50, or >70% total discount, is blocked ("This item can't be bought right now…") and logged at `/admin/price-alerts`. Admin price edits over 50% need **Confirm**.    |
+| 9.2 Product video     | Admin pastes a YouTube link on the product form; the page shows "Watch how it's brewed" below the brewing guide and loads YouTube only after **Play**. No seed product has a video yet.                                                   |
+| 9.3 Order tracking    | `/admin/orders/<id>`: **Move to …** one step at a time and courier details. Customers see a dated timeline on their order and can **Cancel order** while it is Placed (stock goes back).                                                  |
+| 10.1 Expiry batches   | Add batches on the admin product form; orders sell the soonest-expiring batch and never an expired one. Packs ≤ 60/30 days from expiry show "Best before soon" at 10%/25% off; `/admin/expiry` lists 90-day risk.                         |
+| 10.2 AI price check   | Saving a price asks the AI for a second opinion and the daily cron scans the catalogue. No `ANTHROPIC_API_KEY` is set on the live site, so it shows "AI check unavailable; rules check only" and never blocks on AI.                      |
+| Coupons               | `/offers` (in the header) lists codes WELCOME10, SAVE100 (₹100 off ≥ ₹999), TEA15 (15% off ≥ ₹499); apply one in the cart. Admins manage them at `/admin/coupons`.                                                                        |
+| Chatbot               | **Help & chat** (bottom right): suggests real products, answers product questions from our data, and opens support tickets (`/account/tickets`, `/admin/tickets`). Runs in rule-based "Quick help mode" until `ANTHROPIC_API_KEY` is set. |
 
 Other things built beyond the minimum:
 
@@ -177,21 +177,17 @@ Every phase gate and its evidence is in [docs/](docs/) (`phase-1-report.md` to `
 
 ## Test list
 
-Every row is from a real run on 2026-12-18. **Live** means the Playwright suite against https://brewbazaar.vercel.app; **test DB** means the integration tests on `brewbazaar_test`. Rows 1–4 are the brief's 4 "Done when" checks (`tests/e2e/done-when.spec.ts`). Items marked _wrong use_ check that misuse is refused.
+Every row is from a real run on 2026-12-18. **Live** means the Playwright suite against https://brewbazaar.vercel.app; **test DB** means the integration tests on `brewbazaar_test`. Rows 1–4 are the brief's 4 "Done when" checks (`tests/e2e/done-when.spec.ts`). Items marked _wrong use_ check that misuse is refused. Row 10 is one of the post-submission extras (Phase 9.1).
 
-| #   | Check                                                                                                                            | Checked on                 | Result |
-| --- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------ |
-| 1   | Done when: coffee cannot be added to the cart without picking a grind; the server also answers 400 (_wrong use_)                 | Live, 2026-12-18           | Pass   |
-| 2   | Done when: changing the pack size (100 g ↔ 250 g) changes the price                                                              | Live, 2026-12-18           | Pass   |
-| 3   | Done when: a user places an order and the stock for that pack drops (admin view before and after)                                | Live, 2026-12-18           | Pass   |
-| 4   | Done when: the admin adds a new product and it appears on the store                                                              | Live, 2026-12-18           | Pass   |
-| 5   | Checkout with an empty cart is blocked (_wrong use_)                                                                             | Live, 2026-12-18           | Pass   |
-| 6   | A declined test card shows a decline message; nothing is charged and the cart stays as it was (_wrong use_)                      | Live, 2026-12-18           | Pass   |
-| 7   | Another user's order URL shows a 404, and so does a made-up order id (_wrong use_)                                               | Live, 2026-12-18           | Pass   |
-| 8   | A normal user typing any `/admin` address gets a 404, and every admin action or API answers 403 (_wrong use_)                    | Live, 2026-12-18           | Pass   |
-| 9   | Someone who hasn't bought a product can't review it: no form on the page, and the API answers 403 `not_buyer` (_wrong use_)      | Live + test DB, 2026-12-18 | Pass   |
-| 10  | The subscription cron without the secret answers 401 (_wrong use_); with it, two runs in the same month create exactly one order | Live + test DB, 2026-12-18 | Pass   |
-| 11  | A pack priced at ₹1 (set straight in the DB) can't be bought: no order, stock unchanged, a price alert is logged (_wrong use_) | Test DB (integration + E2E), 2026-12-18 | Pass |
-| 12  | Cancelling a Placed order restores that pack's stock (and batches) exactly once; cancelling after Packed is refused | Test DB, 2026-12-18 | Pass |
-| 13  | An unknown coupon code is rejected ("This code isn't valid"), and so is one under its minimum (_wrong use_) | Test DB, 2026-12-18 | Pass |
-| 14  | The chatbot suggests only real, active products (name, price, link) and refuses a prompt-injection message (_wrong use_) | Test DB (integration + E2E), 2026-12-18 | Pass |
+| #   | Check                                                                                                                          | Checked on                      | Result |
+| --- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- | ------ |
+| 1   | Done when: coffee cannot be added to the cart without picking a grind; the server also answers 400 (_wrong use_)               | Live, 2026-12-18                | Pass   |
+| 2   | Done when: changing the pack size (100 g ↔ 250 g) changes the price                                                            | Live, 2026-12-18                | Pass   |
+| 3   | Done when: a user places an order and the stock for that pack drops (admin view before and after)                              | Live, 2026-12-18                | Pass   |
+| 4   | Done when: the admin adds a new product and it appears on the store                                                            | Live, 2026-12-18                | Pass   |
+| 5   | Checkout with an empty cart is blocked (_wrong use_)                                                                           | Live, 2026-12-18                | Pass   |
+| 6   | A declined test card shows a decline message; nothing is charged and the cart stays as it was (_wrong use_)                    | Live, 2026-12-18                | Pass   |
+| 7   | Another user's order URL shows a 404, and so does a made-up order id (_wrong use_)                                             | Live, 2026-12-18                | Pass   |
+| 8   | A normal user typing any `/admin` address gets a 404, and every admin action or API answers 403 (_wrong use_)                  | Live, 2026-12-18                | Pass   |
+| 9   | Someone who hasn't bought a product can't review it: no form on the page, and the API answers 403 `not_buyer` (_wrong use_)    | Live + test DB, 2026-12-18      | Pass   |
+| 10  | A pack priced at ₹1 (set straight in the DB) can't be bought: no order, stock unchanged, a price alert is logged (_wrong use_) | Test DB + local E2E, 2026-12-18 | Pass   |

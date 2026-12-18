@@ -1,14 +1,16 @@
 # Session logs
 
 These are the full Claude Code sessions in which BrewBazaar was built, from the first plan to the
-Phase 8 submission. Claude Code saves every session automatically as a `.jsonl` transcript. The
+Phase 8 submission and the post-submission extras (Phases 9–10, coupons and chat). Claude Code saves every session automatically as a `.jsonl` transcript. The
 originals are in `raw/`, and each one is converted to markdown for reading.
+
+These are the complete sessions, copied from Claude Code's saved session files (the same content `/export` produces), because `/export` in the VS Code extension didn't save a file.
 
 | File                                          | What it is                                                                                     |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `session-2026-12-17-1.md`                     | Session 1 (17–18 Dec): PLAN.md and CLAUDE.md, then Phases 1–4                                  |
 | `session-2026-12-18-1.md`                     | Session 2 (18 Dec, about a minute, no commits): the first, cancelled start of the Phases 5–7 run                                                                      |
-| `session-2026-12-18-2.md`                     | Session 3 (18 Dec): Phases 5–7 in one run, then Phase 8 (this submission)                        |
+| `session-2026-12-18-2.md`                     | Session 3 (18 Dec): Phases 5–7, Phase 8 (submission), then Phases 9–10, extras 2 and final cleanup |
 | `raw/38f6edb7-….jsonl`                        | The original transcript of session 1                                                           |
 | `raw/4db6f5ed-….jsonl`                        | The original transcript of session 2                                                           |
 | `raw/9213870f-….jsonl`                        | The original transcript of session 3, copied just before the final commit                       |
