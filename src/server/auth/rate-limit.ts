@@ -12,6 +12,10 @@ export const LIMITS = {
   loginFailuresPerIp: { max: 20, windowSec: 15 * 60 },
   /** Sign-up attempts from one IP address. */
   signupsPerIp: { max: 10, windowSec: 60 * 60 },
+  /** "Use my location" lookups from one IP address (each may reach Nominatim). */
+  geoLookupsPerIp: { max: 20, windowSec: 10 * 60 },
+  /** AI taste-match quizzes from one IP address (each may call the model). */
+  tasteMatchPerIp: { max: 10, windowSec: 60 * 60 },
 } as const;
 
 export type Limit = { max: number; windowSec: number };
