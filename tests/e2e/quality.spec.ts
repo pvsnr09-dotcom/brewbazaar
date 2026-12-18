@@ -37,6 +37,18 @@ const KEY_PAGES: KeyPage[] = [
     ready: '[data-testid="grind-selector"]',
   },
   {
+    name: "reviewed-page",
+    who: "guest",
+    path: () => `/products/${fixtures().reviewed.slug}`,
+    ready: '[data-testid="reviews"]',
+  },
+  {
+    name: "taste-match",
+    who: "guest",
+    path: () => "/taste-match",
+    ready: '[data-testid="taste-match-form"]',
+  },
+  {
     name: "login",
     who: "guest",
     path: () => "/login",
