@@ -66,48 +66,95 @@ Requires Node.js 24 or later and npm.
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run lint` / `npm run typecheck` | ESLint, and TypeScript after `next typegen`                                                                                                                                                                                                |
 | `npm test`                           | Unit tests (`src/**/*.test.ts`, `scripts/**/*.test.ts`); this is what CI runs                                                                                                                                                              |
-| `npm run test:integration`           | `tests/integration` (catalogue and auth route handlers) against `brewbazaar_test` only. It migrates, syncs the seed and resets fixtures and test accounts, and refuses to run on any other database.                                       |
+| `npm run test:integration`           | `tests/integration` (route handlers and services, with the AI stubbed) against `brewbazaar_test` only. It migrates, syncs the seed and resets fixtures and test accounts, and refuses to run on any other database.                        |
 | `npm run test:e2e`                   | Playwright end-to-end tests. Locally it builds and starts the app **on the test database**. With `PLAYWRIGHT_BASE_URL` it tests a deployed site instead; the only accounts it creates are `e2e+…@example.com`, which the teardown deletes. |
 | `npm run db:check-constraints`       | Proves the database CHECK constraints, unique indexes and foreign keys on the test database                                                                                                                                                |
 
 ## Benchmarks
 
-| Command                                                                       | What it measures                                                                                                                                                           |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run bench:latency -- <url> [...] --p95 600 [--method POST --body '{…}']` | p50/p95/p99 latency per URL: 3 warm-up requests, then 50 requests with 5 connections. The body is never printed.                                                           |
-| `npm run bench:login -- <base-url> --p95 500`                                 | Login latency. It creates a throwaway `bench+…@example.com` user in the database, benchmarks successful logins, then deletes the user. `localhost` uses the test database. |
-| `npm run bench:lighthouse`                                                    | Lighthouse (mobile, 3 runs) on `/` and `/products`, requiring performance ≥ 85 and accessibility ≥ 90. Set `LHCI_URL` to test a deployed site.                             |
-| `npm run bench:seed`                                                          | Runs the seed twice on the test database; the data must be identical and each run ≤ 15 s                                                                                   |
+| Command                                                                       | What it measures                                                                                                                                                              |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run bench:latency -- <url> [...] --p95 600 [--method POST --body '{…}']` | p50/p95/p99 latency per URL: 3 warm-up requests, then 50 requests with 5 connections. The body is never printed.                                                              |
+| `npm run bench:login -- <base-url> --p95 500`                                 | Login latency. It creates a throwaway `bench+…@example.com` user in the database, benchmarks successful logins, then deletes the user. `localhost` uses the test database.    |
+| `npm run bench:lighthouse`                                                    | Lighthouse (mobile, 3 runs) on `/` and `/products`, requiring performance ≥ 85 and accessibility ≥ 90. Set `LHCI_URL` to test a deployed site.                                |
+| `npm run bench:seed`                                                          | Runs the seed twice on the test database; the data must be identical and each run ≤ 15 s                                                                                      |
+| `npm run bench:checkout -- latency <base-url>`                                | Checkout latency with throwaway `bench+…@example.com` users and an `e2e-` product, deleted afterwards. `race` mode checks that concurrent checkouts never oversell.           |
+| `npm run bench:reviews -- <base-url>`                                         | Saves a 3rd review and loads the product page while the AI summary is generated: proves the page is never blocked                                                             |
+| `npm run gate:cron -- <base-url>`                                             | Cron idempotency: a due `e2e-` subscription, the cron called without the secret (401) and twice with `CRON_SECRET` from `.env` (never printed); expects exactly one order     |
+| `npm run ai:gates -- summaries` / `taste`                                     | Real-model gates (10 fixed review sets incl. a prompt injection; taste-match p95 and invalid picks) with cost. Needs `ANTHROPIC_API_KEY` and `AI_MODEL`; exits 2 without them |
 
-Results are recorded in [docs/phase-1-report.md](docs/phase-1-report.md) and [docs/phase-2-report.md](docs/phase-2-report.md).
+Results are recorded in the phase reports, [docs/phase-1-report.md](docs/phase-1-report.md) to [docs/phase-7-report.md](docs/phase-7-report.md).
 
 ## Deployment
 
-Vercel runs `npm run vercel-build` (`prisma generate && prisma migrate deploy && next build`), so each deploy applies new migrations to production. The project needs three environment variables, all stored as sensitive:
+Vercel runs `npm run vercel-build` (`prisma generate && prisma migrate deploy && next build`), so each deploy applies new migrations to production. The project's environment variables are all stored as sensitive:
 
 - `DATABASE_URL` (pooled)
 - `DIRECT_URL` (direct)
 - `AUTH_SECRET`
+- `CRON_SECRET`: the daily subscription cron sends it as `Authorization: Bearer …`; without it the cron route answers 401
+- `ANTHROPIC_API_KEY` and `AI_MODEL` (optional): without them AI is off. No review summary is shown, and the taste match uses its labelled rule-based fallback.
 
-`vercel.json` pins the functions to `sin1`.
+`vercel.json` pins the functions to `sin1` and schedules the cron (`/api/cron/subscriptions`, daily 03:00 UTC).
 
 ## Beyond the minimum
 
-_To be filled in (Phase 7 extras)._
+The extras from the brief (Phase 7; details and measurements in [docs/phase-7-report.md](docs/phase-7-report.md)):
+
+- **7a Roles and private pages:**
+  - roles are stored in the database;
+  - every admin page and action is checked on the server (a USER gets a real 404, and the admin API answers 403);
+  - cart, checkout, orders, account and subscribe need a login;
+  - another user's order id is a 404.
+- **7b Use my location:** fills city, state and pincode on the address form.
+  - Lookups go through our own route to OpenStreetMap Nominatim, with a proper User-Agent, a site-wide 1 request/s limit, a 24 h cache and attribution.
+  - Denied permission, a missing postcode or a failed lookup each give a message, and nothing typed is overwritten.
+- **7c Reviews and ratings:**
+  - buyers rate products 1–5 and write a review;
+  - product pages show the average and the count;
+  - at 3+ reviews, an AI "Customers say" summary (2–3 sentences, 3–4 tags) labelled "AI-generated from customer reviews". It is made after the response, so saving never waits, and it is validated with Zod.
+  - Reviews reach the model as delimited untrusted data.
+- **7d AI taste match:** 3 questions → 2 real, active, in-stock products, each with a brewing tip.
+  - Replies are validated and retried once.
+  - Otherwise a labelled rule-based match is shown.
+- **7e Monthly subscriptions:**
+  - subscribe to a pack (and grind) with an address and the test card; the first order is placed at once;
+  - `/account` lists active subscriptions with Cancel;
+  - a daily Vercel Cron places one `PAID` order per month (`sub:<id>:<YYYY-MM>`, idempotent) and skips out-of-stock months without touching stock.
+- **Brewing guide:** water, temperature and time on every product page (built in Phase 3).
+
+Other things built beyond the minimum:
+
+- **Rate limits:**
+  - sign-up 10 per IP per hour;
+  - failed logins per email and per IP;
+  - location lookups;
+  - taste match;
+  - all stored in the database, so they hold across serverless instances.
+- **Real 404s:** unknown products, other users' orders and admin pages for non-admins return a 404 status, not a soft "not found".
+- **Database sessions:** hand-rolled. The cookie holds a random token and the database stores only its HMAC. Logging out deletes the session everywhere. Passwords use bcrypt (cost 10).
+- **Accessibility:**
+  - axe scans of 12 key pages at 2 widths;
+  - a keyboard-only purchase test;
+  - 44 px tap targets;
+  - labelled fields with linked errors;
+  - forms that can't submit before they work (hydration guards);
+  - Lighthouse accessibility 100.
+- **Data integrity in the database:** CHECK constraints for prices, stock ≥ 0, pack sizes, ratings, review lengths and subscription quantities; one-transaction checkout with a conditional stock update; and idempotency keys.
 
 ## Test list
 
-Checked by the automated tests as of Phase 2. **Live** means the E2E suite against https://brewbazaar.vercel.app; **test DB** means the integration tests on `brewbazaar_test`. Items marked _wrong use_ check that misuse is refused.
+Every row is from a real run on 2026-12-18. **Live** means the Playwright suite against https://brewbazaar.vercel.app; **test DB** means the integration tests on `brewbazaar_test`. Rows 1–4 are the brief's 4 "Done when" checks (`tests/e2e/done-when.spec.ts`). Items marked _wrong use_ check that misuse is refused.
 
-| #   | Check                                                                                                                 | Checked on     | Result |
-| --- | --------------------------------------------------------------------------------------------------------------------- | -------------- | ------ |
-| 1   | The product list shows 30 teas and coffees from the database                                                          | Live           | Pass   |
-| 2   | An unknown product address shows "Page not found" with a 404 status (_wrong use_)                                     | Live           | Pass   |
-| 3   | Sign up, log out, and log back in with the same email and password                                                    | Live           | Pass   |
-| 4   | Logging in with a wrong password shows one generic message that doesn't reveal whether the email exists (_wrong use_) | Live           | Pass   |
-| 5   | Signing up again with an email that's already registered is refused (_wrong use_)                                     | Test DB        | Pass   |
-| 6   | Opening `/cart`, `/checkout`, `/orders` or `/account` while logged out goes to the login page (_wrong use_)           | Live           | Pass   |
-| 7   | A normal user typing `/admin` gets "Page not found" (404), and the admin API answers 403 (_wrong use_)                | Live           | Pass   |
-| 8   | After logging out, the old session cookie no longer works (_wrong use_)                                               | Live           | Pass   |
-| 9   | Password hashes never appear in any auth or account response                                                          | Live + test DB | Pass   |
-| 10  | Too many failed logins for one email are blocked for 15 minutes, even with the right password (_wrong use_)           | Test DB        | Pass   |
+| #   | Check                                                                                                                            | Checked on                 | Result |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------ |
+| 1   | Done when: coffee cannot be added to the cart without picking a grind; the server also answers 400 (_wrong use_)                 | Live, 2026-12-18           | Pass   |
+| 2   | Done when: changing the pack size (100 g ↔ 250 g) changes the price                                                              | Live, 2026-12-18           | Pass   |
+| 3   | Done when: a user places an order and the stock for that pack drops (admin view before and after)                                | Live, 2026-12-18           | Pass   |
+| 4   | Done when: the admin adds a new product and it appears on the store                                                              | Live, 2026-12-18           | Pass   |
+| 5   | Checkout with an empty cart is blocked (_wrong use_)                                                                             | Live, 2026-12-18           | Pass   |
+| 6   | A declined test card shows a decline message; nothing is charged and the cart stays as it was (_wrong use_)                      | Live, 2026-12-18           | Pass   |
+| 7   | Another user's order URL shows a 404, and so does a made-up order id (_wrong use_)                                               | Live, 2026-12-18           | Pass   |
+| 8   | A normal user typing any `/admin` address gets a 404, and every admin action or API answers 403 (_wrong use_)                    | Live, 2026-12-18           | Pass   |
+| 9   | Someone who hasn't bought a product can't review it: no form on the page, and the API answers 403 `not_buyer` (_wrong use_)      | Live + test DB, 2026-12-18 | Pass   |
+| 10  | The subscription cron without the secret answers 401 (_wrong use_); with it, two runs in the same month create exactly one order | Live + test DB, 2026-12-18 | Pass   |

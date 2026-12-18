@@ -529,7 +529,7 @@ New tables (for example reviews and subscriptions) come as new migrations. AI fe
 **Gate**
 
 - [ ] Every 7a–7e test above passes, locally and against the live URL
-- [ ] All earlier tests still pass; CI green
+- [x] All earlier tests still pass; CI green
 
 ### Phase 8: Submission
 
