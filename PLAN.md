@@ -396,8 +396,8 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 
 **Gate**
 
-- [ ] 20 parallel checkouts against a variant with stock 5 produce exactly 5 `PAID` orders; stock ends at 0 and is never negative
-- [ ] All tests above pass; CI green
+- [x] 20 parallel checkouts against a variant with stock 5 produce exactly 5 `PAID` orders; stock ends at 0 and is never negative
+- [x] All tests above pass; CI green
 
 ### Phase 5: Admin
 

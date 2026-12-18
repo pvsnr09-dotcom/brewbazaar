@@ -1,11 +1,13 @@
 /**
  * Checkout benchmarks (PLAN.md Phase 4).
  *
- *   npm run bench:checkout -- race http://localhost:3000
+ *   npm run bench:checkout -- race <base-url>
  *     Gate: 20 parallel checkouts over HTTP against a pack with stock 5, 20 distinct users.
- *     Local only, and only against the TEST database (the server must run on it). Expects exactly
- *     5 × 200 (PAID) and 15 × 409 (out of stock), stock 0 at the end and never below 0 while it
- *     runs, and exactly 5 orders.
+ *     Expects exactly 5 × 200 (PAID) and 15 × 409 (out of stock), stock 0 at the end and never
+ *     below 0 while it runs, and exactly 5 orders. Locally it refuses anything but the TEST
+ *     database (bench- data, the server must run on it). Against production it uses its own
+ *     e2e- product (stock 5) and e2e+…@example.com users, so no real stock is touched, and
+ *     deletes them (orders first) at the end.
  *
  *   npm run bench:checkout -- latency <base-url> [--requests 30] [--p95 1000]
  *     Checkout latency: 3 users each add a pack and check out with the 4242 test card, over and
@@ -137,17 +139,24 @@ async function cleanup(db: Db, userIds: string[], productId: string | null) {
 }
 
 async function race(base: string, db: Db): Promise<boolean> {
-  const { assertTestDatabase } = await import("../tests/support/test-db");
-  await assertTestDatabase(db);
+  const local = isLocal(base);
+  if (local) {
+    const { assertTestDatabase } = await import("../tests/support/test-db");
+    await assertTestDatabase(db);
+  }
+  // Locally: bench- data on the test DB. Production: e2e- data with its own stock.
+  const [productPrefix, emailPrefix] = local
+    ? ["bench-", "bench+"]
+    : ["e2e-", "e2e+"];
   const stamp = `${Date.now()}-${randomUUID().slice(0, 6)}`;
   const { productId, variantId } = await createProduct(
     db,
-    `bench-race-${stamp}`,
+    `${productPrefix}race-${stamp}`,
     5,
   );
   const users = await createUsers(
     db,
-    (i) => `bench+race-${stamp}-${i}@example.com`,
+    (i) => `${emailPrefix}race-${stamp}-${i}@example.com`,
     20,
   );
   try {
@@ -304,10 +313,6 @@ async function main() {
   const [mode, rawBase, ...rest] = process.argv.slice(2);
   const base = rawBase?.replace(/\/+$/, "");
   if (!base || (mode !== "race" && mode !== "latency")) throw new Error(USAGE);
-  if (mode === "race" && !isLocal(base))
-    throw new Error(
-      "The race benchmark only runs against a local server on the test database.",
-    );
   if (isLocal(base)) {
     const testUrl = process.env.DATABASE_URL_TEST;
     if (!testUrl)
