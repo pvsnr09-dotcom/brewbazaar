@@ -52,3 +52,15 @@ test("9.2 a product without a video has no video section", async ({ page }) => {
   await expect(page.getByTestId("brew-guide")).toBeVisible();
   await expect(page.getByTestId("brew-video")).toHaveCount(0);
 });
+
+test("10.1 a pack near expiry shows the badge, the struck-through price and the month", async ({
+  page,
+}) => {
+  const f = fixtures();
+  await page.goto(`/products/${f.markdown.slug}`);
+  await expect(page.getByTestId("best-before-badge")).toContainText(
+    /Best before soon · 25% off · best before \w+ \d{4}/,
+  );
+  await expect(page.getByTestId("product-price")).toContainText("₹224.25");
+  await expect(page.getByTestId("product-list-price")).toContainText("₹299");
+});
