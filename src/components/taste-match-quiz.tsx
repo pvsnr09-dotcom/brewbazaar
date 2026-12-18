@@ -6,8 +6,7 @@ import { useRef, useState } from "react";
 import { TypeBadge } from "@/components/type-badge";
 import { readErrorMessage } from "@/lib/cart-events";
 import { formatPrice } from "@/lib/money";
-import { FLAVOUR_LABELS } from "@/lib/taste-match";
-import { TASTE_NOTES } from "@/lib/taste-notes";
+import { FLAVOUR_LABELS, TASTE_NOTES } from "@/lib/taste-notes";
 import { useHydrated } from "@/lib/use-hydrated";
 
 type Suggestion = {

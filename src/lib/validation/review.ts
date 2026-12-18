@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-export const REVIEW_BODY_MIN = 10;
-export const REVIEW_BODY_MAX = 1000;
+import { REVIEW_BODY_MAX, REVIEW_BODY_MIN } from "@/lib/review-rules";
+
+export { REVIEW_BODY_MAX, REVIEW_BODY_MIN } from "@/lib/review-rules";
 /** A summary appears once a product has this many reviews. */
 export const SUMMARY_MIN_REVIEWS = 3;
 

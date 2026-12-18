@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { GRIND_VALUES } from "@/lib/labels";
 import { cardSchema } from "@/lib/payment";
+import { MAX_SUBSCRIPTION_QUANTITY } from "@/lib/subscription-rules";
 import { addressSchema } from "@/lib/validation/checkout";
 
 /**
@@ -8,11 +9,11 @@ import { addressSchema } from "@/lib/validation/checkout";
  * src/server/subscriptions.ts applies them. All dates are handled in UTC.
  */
 
-export const MAX_SUBSCRIPTION_QUANTITY = 10;
-
-/** "Skipped: out of stock" is what /account shows when a month couldn't be ordered. */
-export const SKIPPED_OUT_OF_STOCK = "Skipped: out of stock";
-export const ORDER_PLACED = "Order placed";
+export {
+  MAX_SUBSCRIPTION_QUANTITY,
+  ORDER_PLACED,
+  SKIPPED_OUT_OF_STOCK,
+} from "@/lib/subscription-rules";
 
 function daysInMonth(year: number, monthIndex: number): number {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();

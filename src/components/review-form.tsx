@@ -5,7 +5,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { readErrorMessage } from "@/lib/cart-events";
-import { REVIEW_BODY_MAX, REVIEW_BODY_MIN } from "@/lib/validation/review";
+import { REVIEW_BODY_MAX, REVIEW_BODY_MIN } from "@/lib/review-rules";
 
 type FieldErrors = { rating?: string; body?: string };
 

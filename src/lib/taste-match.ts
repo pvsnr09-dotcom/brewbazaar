@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formatBrewTime } from "@/lib/brew";
-import { TASTE_NOTES, type TasteNote } from "@/lib/taste-notes";
+import { TASTE_NOTES } from "@/lib/taste-notes";
 
 /** The three quiz questions (PLAN.md 7d). */
 export const STRENGTHS = ["strong", "light"] as const;
@@ -169,6 +169,4 @@ export function checkPicks(
   return { ok: true, value: picks };
 }
 
-export const FLAVOUR_LABELS: Record<TasteNote, string> = Object.fromEntries(
-  TASTE_NOTES.map((note) => [note, note[0]!.toUpperCase() + note.slice(1)]),
-) as Record<TasteNote, string>;
+export { FLAVOUR_LABELS } from "@/lib/taste-notes";

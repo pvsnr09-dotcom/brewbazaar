@@ -13,7 +13,7 @@ import {
   type ProductTypeValue,
 } from "@/lib/labels";
 import { formatPrice } from "@/lib/money";
-import { MAX_SUBSCRIPTION_QUANTITY } from "@/lib/subscriptions";
+import { MAX_SUBSCRIPTION_QUANTITY } from "@/lib/subscription-rules";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export type SubscribePack = {
