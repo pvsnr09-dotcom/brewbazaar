@@ -26,6 +26,8 @@ export function SiteHeader() {
           </Link>
           <Link
             href="/taste-match"
+            // Not prefetched: it would add the quiz's code to every page load (Lighthouse TBT).
+            prefetch={false}
             className={NAV_LINK}
             data-testid="nav-taste-match"
           >

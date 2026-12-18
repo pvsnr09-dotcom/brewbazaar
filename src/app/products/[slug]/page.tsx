@@ -143,6 +143,8 @@ async function ProductDetails({
             />
             <Link
               href={`/subscribe/${product.slug}`}
+              // A protected page: for most visitors a prefetch would only fetch the login redirect.
+              prefetch={false}
               data-testid="subscribe-link"
               className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-brown px-6 font-semibold hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brown"
             >
