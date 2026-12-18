@@ -511,7 +511,7 @@ New tables (for example reviews and subscriptions) come as new migrations. AI fe
 - A logged-in user subscribes from the product page to a pack (and a grind, for coffee) every month. The subscription stores the shipping address.
 - `/account` lists active subscriptions, and the user can cancel one.
 - Real monthly orders: a Vercel Cron job calls a protected route, which returns 401 unless the request carries `Authorization: Bearer $CRON_SECRET`. For each active subscription that is due, the route creates a `PAID` order using the mock payment and drops stock in the same transaction, just like checkout.
-- The cron run is idempotent per subscription per month: the order's `idempotencyKey` is `subscription:<id>:<YYYY-MM>`, so running twice in a month creates no second order.
+- The cron run is idempotent per subscription per month: the order's `idempotencyKey` is `sub:<id>:<YYYY-MM>`, so running twice in a month creates no second order.
 - If the pack is out of stock, that month is skipped and marked as skipped on the subscription; no order is created and stock isn't touched.
 
 **Tests**
@@ -595,4 +595,4 @@ Vercel builds with `vercel-build` (`prisma generate && prisma migrate deploy && 
    - **AI (7c, 7d):** Anthropic API, called only from the server. The model name comes from `AI_MODEL` and the key from `ANTHROPIC_API_KEY`; neither appears in client code or logs. Tests use a stub.
    - **Reverse geocoding (7b):** OpenStreetMap Nominatim (free, no key), called from a server route with a proper User-Agent. A missing postcode and denied permission are handled, and manual entry always works.
    - **Subscriptions (7e):** real monthly orders. A Vercel Cron job calls a route protected by `CRON_SECRET`. The route creates a `PAID` order with the mock payment and drops stock, idempotently per subscription per month; an out-of-stock pack is skipped and marked. Tests use a mocked date.
-7. **Who counts as a "buyer" for reviews (7c):** open. The plan assumes a user with a `PAID` order that contains the product. Confirm before 7c.
+7. **Who counts as a "buyer" for reviews (7c): decided (confirmed by the user before 7c).** A buyer is a user with a `PAID` order that contains the product.
