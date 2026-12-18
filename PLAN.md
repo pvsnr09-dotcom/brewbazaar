@@ -419,8 +419,8 @@ Each phase has a test suite and ends with a gate that includes at least one benc
 
 **Gate**
 
-- [ ] A new product is visible on the store within 5 s of saving (measured against the live URL)
-- [ ] All tests above pass; CI green
+- [x] A new product is visible on the store within 5 s of saving (measured against the live URL)
+- [x] All tests above pass; CI green
 
 ### Phase 6: Hardening
 
