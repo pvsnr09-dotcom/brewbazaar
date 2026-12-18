@@ -9,6 +9,7 @@ import { ReviewFormSlot, ReviewsSection } from "@/components/reviews-section";
 import { TypeBadge } from "@/components/type-badge";
 import { formatBrewTime } from "@/lib/brew";
 import { GRIND_VALUES, roastLevelLabel } from "@/lib/labels";
+import { metaDescription } from "@/lib/meta";
 import { getCatalogProduct, getCatalogReviews } from "@/server/catalog";
 import { getProductPacks } from "@/server/products";
 
@@ -20,7 +21,10 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await getCatalogProduct(slug);
   if (!product) return { title: "Product not found" };
-  return { title: product.name, description: product.description };
+  return {
+    title: product.name,
+    description: metaDescription(product.description),
+  };
 }
 
 /** ?size=250&grind=ESPRESSO restores a choice made before logging in; bad values are ignored. */

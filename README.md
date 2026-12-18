@@ -38,7 +38,7 @@ An online shop for loose-leaf tea and coffee, where shoppers choose by taste not
 
 - **Roles:**
   - Sign-up always creates a `USER`; the `ADMIN` comes from the seed (`ADMIN_EMAIL` / `ADMIN_PASSWORD`).
-  - When logged out, `/cart`, `/checkout`, `/orders`, `/account` and `/admin` redirect to `/login?next=…`.
+  - When logged out, `/cart`, `/checkout`, `/orders`, `/account`, `/subscribe` and `/admin` redirect to `/login?next=…`.
   - A `USER` on `/admin` gets a real 404, and the admin API (`GET /api/admin/summary`) returns 401 when logged out and 403 for a `USER`.
   - The proxy (`src/proxy.ts`) only does the quick first check. Every page and route checks the session and role again on the server.
 
@@ -76,7 +76,7 @@ Requires Node.js 24 or later and npm.
 | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run bench:latency -- <url> [...] --p95 600 [--method POST --body '{…}']` | p50/p95/p99 latency per URL: 3 warm-up requests, then 50 requests with 5 connections. The body is never printed.                                                              |
 | `npm run bench:login -- <base-url> --p95 500`                                 | Login latency. It creates a throwaway `bench+…@example.com` user in the database, benchmarks successful logins, then deletes the user. `localhost` uses the test database.    |
-| `npm run bench:lighthouse`                                                    | Lighthouse (mobile, 3 runs) on `/` and `/products`, requiring performance ≥ 85 and accessibility ≥ 90. Set `LHCI_URL` to test a deployed site.                                |
+| `npm run bench:lighthouse`                                                    | Lighthouse (mobile, 3 runs) on `/`, `/products`, a tea page and a coffee page, requiring performance ≥ 85 and accessibility ≥ 90. Set `LHCI_URL` to test a deployed site.     |
 | `npm run bench:seed`                                                          | Runs the seed twice on the test database; the data must be identical and each run ≤ 15 s                                                                                      |
 | `npm run bench:checkout -- latency <base-url>`                                | Checkout latency with throwaway `bench+…@example.com` users and an `e2e-` product, deleted afterwards. `race` mode checks that concurrent checkouts never oversell.           |
 | `npm run bench:reviews -- <base-url>`                                         | Saves a 3rd review and loads the product page while the AI summary is generated: proves the page is never blocked                                                             |
@@ -123,6 +123,17 @@ The extras from the brief (Phase 7; details and measurements in [docs/phase-7-re
   - a daily Vercel Cron places one `PAID` order per month (`sub:<id>:<YYYY-MM>`, idempotent) and skips out-of-stock months without touching stock.
 - **Brewing guide:** water, temperature and time on every product page (built in Phase 3).
 
+**Try them on the live site** (https://brewbazaar.vercel.app). Sign up first: pay with the test card `4242 4242 4242 4242`, any future expiry and any 3-digit code (`4000 0000 0000 0002` is always declined).
+
+| Extra              | How to try it                                                                                                                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 7a Roles           | Logged out, open `/orders` or `/account`: you land on the login page. Logged in as a normal user, open `/admin`: "Page not found".                                                                          |
+| 7b Use my location | Add something to the cart, go to `/checkout`, press **Use my location** and allow it: city, state and pincode fill in.                                                                                      |
+| 7c Reviews         | Buy a product, then open its page: the review form appears (others see "Only customers who bought this can review."). The AI summary needs an API key, which isn't set on the live site, so it isn't shown. |
+| 7d Taste match     | `/taste-match` (also in the header): answer 3 questions, get 2 products with tips. Without an API key the live site uses the labelled rule-based matcher.                                                   |
+| 7e Subscriptions   | On any product page press **Subscribe monthly**, choose a pack (and grind), address and test card: the first order is placed, and `/account` lists the subscription with Cancel.                            |
+| Brewing guide      | Any product page, under "Brewing guide".                                                                                                                                                                    |
+
 Other things built beyond the minimum:
 
 - **Rate limits:**
@@ -141,6 +152,21 @@ Other things built beyond the minimum:
   - forms that can't submit before they work (hydration guards);
   - Lighthouse accessibility 100.
 - **Data integrity in the database:** CHECK constraints for prices, stock ≥ 0, pack sizes, ratings, review lengths and subscription quantities; one-transaction checkout with a conditional stock update; and idempotency keys.
+
+## Status of the gates
+
+Every phase gate and its evidence is in [docs/](docs/) (`phase-1-report.md` to `phase-8-report.md`). Three points to know:
+
+- **AI gates: pending.** No `ANTHROPIC_API_KEY` is set, so the real-model checks (10 review summaries incl. a prompt injection; taste-match p95 and invalid picks) are marked PENDING. The AI code is complete and tested with a stub; with a key, run `npm run ai:gates -- summaries` and `npm run ai:gates -- taste`.
+- **Admin:** there is no public demo admin account. The admin features are proven by `tests/e2e/admin.spec.ts` and `tests/e2e/done-when.spec.ts` (an admin adds, edits and hides products and sees orders), run against the live site.
+- **Lighthouse:** accessibility 100 on every key page. Performance is a **FAIL as measured** (79–93 per page on a slow, busy laptop). An A/B with the Phase 6 build on the same machine shows no regression (see [docs/phase-7-report.md](docs/phase-7-report.md)).
+
+## How this was built
+
+- **PLAN.md came first:** written before any code (commit `9cc4869`, with CLAUDE.md), then aligned with the full brief in `51b3ea0`. It lists the phases, gates and decisions. Every step was built from it.
+- **CLAUDE.md** holds the working rules for Claude Code: money in paise, Zod at every boundary, migrations only through `migrate dev`, tests only against the test database, and never printing secrets.
+- **[logs/](logs/)** has the full Claude Code sessions, converted to markdown, with secrets redacted.
+- **[docs/](docs/)** has a report per phase with what was built, the measured gates and the issues found.
 
 ## Test list
 

@@ -29,7 +29,9 @@
     "bench:admin": "tsx scripts/bench-admin.ts",
     "bench:reviews": "tsx scripts/bench-reviews.ts",
     "ai:gates": "tsx scripts/ai-gates.ts",
-    "gate:cron": "tsx scripts/cron-gate.ts"
+    "gate:cron": "tsx scripts/cron-gate.ts",
+    "logs:secrets": "tsx scripts/logs-secrets.ts",
+    "logs:md": "tsx scripts/logs-to-md.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
