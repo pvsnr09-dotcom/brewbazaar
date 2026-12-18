@@ -51,7 +51,11 @@ function setField(
  * works.
  */
 export function UseMyLocation({ testIdPrefix }: { testIdPrefix: string }) {
-  const supported = useSyncExternalStore(noSubscribe, hasGeolocation, () => false);
+  const supported = useSyncExternalStore(
+    noSubscribe,
+    hasGeolocation,
+    () => false,
+  );
   const button = useRef<HTMLButtonElement>(null);
   const [status, setStatus] = useState<Status | null>(null);
 
@@ -60,7 +64,10 @@ export function UseMyLocation({ testIdPrefix }: { testIdPrefix: string }) {
   async function lookup(lat: number, lon: number) {
     const form = button.current?.form;
     if (!form) return;
-    const query = new URLSearchParams({ lat: lat.toFixed(3), lon: lon.toFixed(3) });
+    const query = new URLSearchParams({
+      lat: lat.toFixed(3),
+      lon: lon.toFixed(3),
+    });
     let body: unknown = null;
     try {
       const response = await fetch(`/api/geo/reverse?${query.toString()}`, {
@@ -77,7 +84,11 @@ export function UseMyLocation({ testIdPrefix }: { testIdPrefix: string }) {
     }
 
     const city = setField(form, "city", readNullableString(body, "city"));
-    const pincode = setField(form, "pincode", readNullableString(body, "pincode"));
+    const pincode = setField(
+      form,
+      "pincode",
+      readNullableString(body, "pincode"),
+    );
     setField(form, "state", readNullableString(body, "state"));
 
     if (!city && !pincode) {

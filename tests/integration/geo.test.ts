@@ -1,11 +1,15 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { GET as reverseRoute } from "@/app/api/geo/reverse/route";
 import { db } from "@/lib/db";
-import {
-  LIMITS,
-  rateLimitKey,
-  recordAttempt,
-} from "@/server/auth/rate-limit";
+import { LIMITS, rateLimitKey, recordAttempt } from "@/server/auth/rate-limit";
 import { NOMINATIM_USER_AGENT } from "@/server/geo";
 import { TEST_EMAIL_PATTERNS, deleteTestUsers } from "../support/test-db";
 import { call, newUser } from "./helpers";
@@ -28,7 +32,8 @@ afterAll(async () => {
 });
 
 /** A fresh IP per call site, so the per-IP limit of one test never affects another. */
-const ip = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+const ip = () =>
+  `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
 /** Fresh coordinates inside India, so the in-process cache never answers for another test. */
 let coordSeq = Math.floor(Math.random() * 500);
 const coords = () => {
@@ -92,11 +97,17 @@ describe("GET /api/geo/reverse", () => {
 
   it("missing postcode: city and state come back, pincode is null", async () => {
     fetchMock.mockResolvedValueOnce(
-      reply({ address: { town: "Munnar", state: "Kerala", country_code: "in" } }),
+      reply({
+        address: { town: "Munnar", state: "Kerala", country_code: "in" },
+      }),
     );
     const res = await lookup(coords());
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ city: "Munnar", pincode: null, state: "Kerala" });
+    expect(res.json).toEqual({
+      city: "Munnar",
+      pincode: null,
+      state: "Kerala",
+    });
   });
 
   it("upstream error: a 5xx, a network failure or junk JSON → 503 with a message", async () => {
@@ -178,4 +189,3 @@ describe("GET /api/geo/reverse", () => {
     expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(900);
   });
 });
-

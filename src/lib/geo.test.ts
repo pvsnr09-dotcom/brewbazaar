@@ -46,8 +46,9 @@ describe("mapNominatim", () => {
       "Munnar",
     );
     expect(
-      mapNominatim({ address: { ...base, village: "Kovilur", county: "Idukki" } })
-        ?.city,
+      mapNominatim({
+        address: { ...base, village: "Kovilur", county: "Idukki" },
+      })?.city,
     ).toBe("Kovilur");
     expect(mapNominatim({ address: { ...base, county: "Idukki" } })?.city).toBe(
       "Idukki",
@@ -98,7 +99,12 @@ describe("mapNominatim", () => {
   it("ignores wrongly typed fields instead of failing", () => {
     expect(
       mapNominatim({
-        address: { city: 42, town: "Ooty", postcode: 643001, state: "Tamil Nadu" },
+        address: {
+          city: 42,
+          town: "Ooty",
+          postcode: 643001,
+          state: "Tamil Nadu",
+        },
       }),
     ).toEqual({ city: "Ooty", pincode: null, state: "Tamil Nadu" });
   });
@@ -124,9 +130,9 @@ describe("matchIndianState / normalisePincode", () => {
 
 describe("geoQuerySchema", () => {
   it("accepts coordinates and rounds them to 3 decimals", () => {
-    expect(geoQuerySchema.parse({ lat: "12.971598", lon: "77.594566" })).toEqual(
-      { lat: 12.972, lon: 77.595 },
-    );
+    expect(
+      geoQuerySchema.parse({ lat: "12.971598", lon: "77.594566" }),
+    ).toEqual({ lat: 12.972, lon: 77.595 });
     expect(roundCoord(-0.0004)).toBe(-0);
   });
 

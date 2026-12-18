@@ -169,6 +169,8 @@ test("real lookup (OpenStreetMap Nominatim): the form is filled in under 3 secon
     description: String(elapsedMs),
   });
   expect(elapsedMs).toBeLessThan(3_000);
-  await expect(page.getByTestId("checkout-pincode")).toHaveValue(/^[1-9]\d{5}$/);
+  await expect(page.getByTestId("checkout-pincode")).toHaveValue(
+    /^[1-9]\d{5}$/,
+  );
   await expect(page.getByTestId("checkout-state")).toHaveValue("Karnataka");
 });
