@@ -199,8 +199,8 @@ export function ProductForm({
           result && typeof result === "object" && "slug" in result
             ? String((result as { slug: unknown }).slug)
             : "";
+        // The list is a dynamic page, so this navigation fetches it fresh.
         router.push(`/admin/products?saved=${encodeURIComponent(saved)}`);
-        router.refresh();
         return; // keep the button disabled while the list loads
       }
       if (response.status === 401) {

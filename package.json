@@ -25,7 +25,8 @@
     "vercel-build": "prisma generate && prisma migrate deploy && next build",
     "bench:login": "tsx scripts/bench-login.ts",
     "bench:filters": "tsx scripts/bench-filters.ts",
-    "bench:checkout": "tsx scripts/bench-checkout.ts"
+    "bench:checkout": "tsx scripts/bench-checkout.ts",
+    "bench:admin": "tsx scripts/bench-admin.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

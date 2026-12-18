@@ -57,7 +57,11 @@ test("The admin adds a new product and it appears on the store", async ({
   await page.getByTestId("product-stock250").fill("3");
   await page.getByTestId("product-save").click();
 
-  await expect(page).toHaveURL(new RegExp(`/admin/products\\?saved=${slug}$`));
+  // Navigation wait only (the 5 s gate is measured by bench:admin from the save's response):
+  // the first save on a fresh deployment can meet a cold start of the list page.
+  await expect(page).toHaveURL(new RegExp(`/admin/products\\?saved=${slug}$`), {
+    timeout: 15_000,
+  });
   const savedAt = Date.now();
   await expect(page.getByTestId("admin-saved")).toContainText(name);
 
@@ -136,7 +140,9 @@ test("the admin edits a price and the store shows it", async ({ page }) => {
   await page.getByTestId("product-price100").fill("312.50");
   await page.getByTestId("product-stock100").fill("3");
   await page.getByTestId("product-save").click();
-  await expect(page).toHaveURL(/\/admin\/products\?saved=/);
+  await expect(page).toHaveURL(/\/admin\/products\?saved=/, {
+    timeout: 15_000,
+  });
 
   const updated = await findRow(page, adminEdit.slug);
   await expect(updated.getByTestId("admin-pack-100")).toContainText("₹312.50");
