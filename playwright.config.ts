@@ -25,6 +25,11 @@ if (!externalBaseURL) {
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
+  // Against the live site: fewer parallel browsers and a longer wait per expectation, so a
+  // burst of 80 tests doesn't queue on cold serverless instances. Latency gates are measured
+  // separately by the bench:* scripts; this only paces the functional tests.
+  workers: externalBaseURL ? 4 : undefined,
+  expect: { timeout: externalBaseURL ? 10_000 : 5_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",
