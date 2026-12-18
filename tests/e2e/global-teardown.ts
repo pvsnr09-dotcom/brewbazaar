@@ -3,7 +3,7 @@ import { assertTestDatabase } from "../support/test-db";
 
 /**
  * Removes everything the E2E suite created (only e2e+…@example.com users and their reviews,
- * orders and sessions, and e2e- products with their summaries), then prints what is left, which
+ * subscriptions, orders and sessions, and e2e- products with their summaries), then prints what is left, which
  * should all be 0.
  */
 export default async function globalTeardown() {
@@ -14,6 +14,7 @@ export default async function globalTeardown() {
     const left = await countE2eLeftovers(db);
     console.log(
       `E2E teardown: removed ${removed.reviews} review(s), ${removed.summaries} summary(ies), ` +
+        `${removed.subscriptions} subscription(s), ` +
         `${removed.orders} order(s), ${removed.users} user(s), ${removed.products} product(s). ` +
         `Left: ${Object.entries(left)
           .map(([name, count]) => `${name} ${count}`)

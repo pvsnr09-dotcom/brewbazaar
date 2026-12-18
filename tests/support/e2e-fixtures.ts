@@ -33,6 +33,7 @@ export const E2E_USER_ROLES = [
   "reviewer1", // 7c: bought `reviewed`, already reviewed it (5 stars)
   "reviewer2", // 7c: bought `reviewed`, already reviewed it (4 stars)
   "reviewer3", // 7c: bought `reviewed`, writes the 3rd review in the test
+  "subscriber", // 7e: subscribes to `subscribable` in the test, then cancels
 ] as const;
 export type E2eUserRole = (typeof E2E_USER_ROLES)[number];
 
@@ -55,6 +56,8 @@ export type E2eFixtures = {
   doneWhen: { slug: string; name: string; small: string; large: string };
   /** 7c: a tea bought (PAID) by reviewer1–3; reviewer1 and reviewer2 have reviewed it. */
   reviewed: { slug: string; name: string };
+  /** 7e: a coffee only the subscription test buys (100 g stock 10, 250 g stock 10). */
+  subscribable: { slug: string; name: string };
 };
 
 export const FIXTURES_ENV = "E2E_FIXTURES";
@@ -305,6 +308,33 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
       variants: { where: { sizeGrams: 100 }, select: { id: true } },
     },
   });
+  // 7e: its own stock, so subscribing never changes what other tests see.
+  const subscribableName = `E2E Subscription Coffee ${stamp}`;
+  const subscribable = await db.product.create({
+    data: {
+      slug: `${E2E_PRODUCT_PREFIX}${stamp}-subscribable`,
+      name: subscribableName,
+      type: "COFFEE",
+      origin,
+      originCountries: originCountries(origin),
+      description:
+        "Automated-test product, created and deleted by the E2E suite. Not for sale.",
+      tasteNotes: ["chocolate", "nutty"],
+      roastLevel: "MEDIUM",
+      imageUrl: "/products/_placeholder-coffee-medium.svg",
+      brewWaterMl: 250,
+      brewTempC: 93,
+      brewTimeSec: 240,
+      variants: {
+        create: [
+          { sizeGrams: 100, pricePaise: 34900, stock: 10 },
+          { sizeGrams: 250, pricePaise: 79900, stock: 10 },
+        ],
+      },
+    },
+    select: { slug: true },
+  });
+
   const reviewers = ["reviewer1", "reviewer2", "reviewer3"] as const;
   for (const role of reviewers) {
     await db.user.update({
@@ -372,6 +402,7 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
       large: doneWhenPack(250),
     },
     reviewed: { slug: reviewed.slug, name: reviewedName },
+    subscribable: { slug: subscribable.slug, name: subscribableName },
   };
 }
 
@@ -385,15 +416,21 @@ export async function countE2eLeftovers(db: Db) {
   ).filter((u) => E2E_EMAIL.test(u.email));
   const ids = users.map((u) => u.id);
   const e2eProduct = { slug: { startsWith: E2E_PRODUCT_PREFIX } };
-  const [products, orders, sessions, reviews, summaries] = await Promise.all([
-    db.product.count({ where: e2eProduct }),
-    db.order.count({ where: { userId: { in: ids } } }),
-    db.session.count({ where: { userId: { in: ids } } }),
-    db.review.count({
-      where: { OR: [{ userId: { in: ids } }, { product: e2eProduct }] },
-    }),
-    db.reviewSummary.count({ where: { product: e2eProduct } }),
-  ]);
+  const [products, orders, sessions, reviews, summaries, subscriptions] =
+    await Promise.all([
+      db.product.count({ where: e2eProduct }),
+      db.order.count({ where: { userId: { in: ids } } }),
+      db.session.count({ where: { userId: { in: ids } } }),
+      db.review.count({
+        where: { OR: [{ userId: { in: ids } }, { product: e2eProduct }] },
+      }),
+      db.reviewSummary.count({ where: { product: e2eProduct } }),
+      db.subscription.count({
+        where: {
+          OR: [{ userId: { in: ids } }, { variant: { product: e2eProduct } }],
+        },
+      }),
+    ]);
   return {
     e2eUsers: users.length,
     e2eProducts: products,
@@ -401,12 +438,13 @@ export async function countE2eLeftovers(db: Db) {
     e2eSessions: sessions,
     e2eReviews: reviews,
     e2eSummaries: summaries,
+    e2eSubscriptions: subscriptions,
   };
 }
 
 /**
  * Deletes e2e data in a safe order: reviews and summaries first (by e2e users or on e2e
- * products), then the e2e users' orders (Order → User is RESTRICT), then the users (carts and
+ * products), then subscriptions (of e2e users or to e2e products), then the e2e users' orders (Order → User is RESTRICT), then the users (carts and
  * sessions cascade), then e2e- products (packs cascade; order lines that referenced them keep
  * their snapshot and get variantId = NULL).
  */
@@ -425,6 +463,11 @@ export async function deleteE2eData(db: Db) {
   const summaries = await db.reviewSummary.deleteMany({
     where: { product: e2eProduct },
   });
+  const subscriptions = await db.subscription.deleteMany({
+    where: {
+      OR: [{ userId: { in: ids } }, { variant: { product: e2eProduct } }],
+    },
+  });
   const orders = await db.order.deleteMany({ where: { userId: { in: ids } } });
   const removedUsers = await db.user.deleteMany({ where: { id: { in: ids } } });
   const products = await db.product.deleteMany({
@@ -433,6 +476,7 @@ export async function deleteE2eData(db: Db) {
   return {
     reviews: reviews.count,
     summaries: summaries.count,
+    subscriptions: subscriptions.count,
     orders: orders.count,
     users: removedUsers.count,
     products: products.count,
