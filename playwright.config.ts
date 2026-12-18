@@ -28,7 +28,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",
-  globalSetup: externalBaseURL ? undefined : "./tests/e2e/global-setup.ts",
+  // Local: prepares the test DB. Every run: creates the e2e fixtures (users, test product).
+  globalSetup: "./tests/e2e/global-setup.ts",
   globalTeardown: "./tests/e2e/global-teardown.ts",
   use: {
     baseURL,

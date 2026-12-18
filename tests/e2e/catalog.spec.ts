@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-const SEEDED_PRODUCT_COUNT = 30;
+import { products as seedProducts } from "../../prisma/seed-data/products";
 
 const cards = (page: Page) => page.getByTestId("product-card");
 
@@ -26,7 +25,13 @@ test.describe("catalogue", () => {
     await openCatalogue(page);
     const count = await cards(page).count();
     expect(count).toBeGreaterThanOrEqual(25);
-    expect(count).toBe(SEEDED_PRODUCT_COUNT);
+    // Every seeded product is listed. (During an E2E run the clearly named e2e- test product is
+    // listed too, so the total can be 31.)
+    const slugs = await cards(page).evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-product-slug")),
+    );
+    for (const seed of seedProducts)
+      expect(slugs, seed.slug).toContain(seed.slug);
     await expect(page.getByTestId("product-count")).toHaveText(
       `${count} teas and coffees`,
     );

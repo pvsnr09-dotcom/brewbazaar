@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { fixtures, logIn } from "./fixtures";
 
 const PROTECTED_PATHS = ["/cart", "/checkout", "/orders", "/account"] as const;
 const LEAK = /passwordHash|password_hash|\$2[aby]\$\d{2}\$/;
 
-/** Accounts created here match e2e+…@example.com and are deleted by global-teardown.ts. */
+/**
+ * Exactly ONE test signs up (sign-up is limited to 10 per IP per hour, and this suite also runs
+ * against the live site). Every other test logs in as a fixture user from global-setup.ts.
+ * Accounts here match e2e+…@example.com and are deleted by global-teardown.ts.
+ */
 const e2eEmail = () =>
   `e2e+${Date.now()}-${randomUUID().slice(0, 6)}@example.com`;
 const PASSWORD = `e2e-${randomUUID().slice(0, 12)}`;
@@ -34,15 +34,6 @@ async function signUpViaUi(page: Page, email: string) {
   await page.getByTestId("signup-submit").click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByTestId("account-email")).toHaveText(email);
-}
-
-async function signUpViaApi(request: APIRequestContext) {
-  const email = e2eEmail();
-  const response = await request.post("/api/auth/signup", {
-    data: { email, password: PASSWORD },
-  });
-  expect(response.status()).toBe(201);
-  return email;
 }
 
 test.describe("auth", () => {
@@ -113,7 +104,7 @@ test.describe("auth", () => {
   test("a USER can't open /admin (real 404) or call the admin API (403)", async ({
     page,
   }) => {
-    await signUpViaApi(page.request);
+    await logIn(page, fixtures().users.auth);
     const response = await page.goto("/admin");
     expect(response?.status()).toBe(404);
     await expect(page.getByTestId("not-found")).toBeVisible();
@@ -153,7 +144,7 @@ test.describe("auth", () => {
     context,
     request,
   }) => {
-    await signUpViaApi(page.request);
+    await logIn(page, fixtures().users.auth);
     const token = (await context.cookies()).find(
       (c) => c.name === "bb_session",
     )?.value;

@@ -7,7 +7,11 @@ test.describe("catalogue filters and product page", () => {
     await page.getByTestId("filter-type-COFFEE").check();
     await page.getByTestId("filter-submit").click();
     await expect(page).toHaveURL(/type=COFFEE/);
-    await expect(page.getByTestId("product-count")).toHaveText("15 results");
+    const shown = await page.getByTestId("product-card").count();
+    expect(shown).toBeGreaterThanOrEqual(15); // 15 seeded coffees (+ the e2e test coffee)
+    await expect(page.getByTestId("product-count")).toHaveText(
+      `${shown} results`,
+    );
     const types = await page
       .locator('[data-testid="product-card"]')
       .evaluateAll((cards) =>
