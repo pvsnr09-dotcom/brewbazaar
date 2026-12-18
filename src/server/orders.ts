@@ -32,6 +32,8 @@ export type OrderDetail = Omit<OrderSummary, "itemCount"> & {
   itemCount: number;
   paymentRef: string | null;
   fulfilmentStatus: FulfilmentValue;
+  couponCode: string | null;
+  discountPaise: number;
   courierName: string | null;
   trackingNumber: string | null;
   statusEvents: { status: FulfilmentValue; at: Date }[];
@@ -86,6 +88,8 @@ export async function getOrderForUser(
       totalPaise: true,
       paymentRef: true,
       fulfilmentStatus: true,
+      couponCode: true,
+      discountPaise: true,
       courierName: true,
       trackingNumber: true,
       statusEvents: {

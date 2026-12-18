@@ -123,6 +123,14 @@ async function OrderDetails({
         ))}
       </ul>
 
+      {order.discountPaise > 0 && (
+        <p className="flex justify-between text-sm">
+          <span>Discount ({order.couponCode})</span>
+          <span data-testid="order-discount">
+            −{formatPrice(order.discountPaise)}
+          </span>
+        </p>
+      )}
       <p className="flex justify-between text-lg font-semibold">
         <span>Total</span>
         <span data-testid="order-total">{formatPrice(order.totalPaise)}</span>

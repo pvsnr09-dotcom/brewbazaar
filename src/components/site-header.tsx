@@ -33,6 +33,9 @@ export function SiteHeader() {
           >
             Taste match
           </Link>
+          <Link href="/offers" className={NAV_LINK} data-testid="nav-offers">
+            Offers
+          </Link>
           <CartLink className={NAV_LINK} />
           <Link href="/account" className={NAV_LINK} data-testid="nav-account">
             Account

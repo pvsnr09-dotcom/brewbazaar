@@ -164,6 +164,43 @@ async function printSummary(adminEnsured: boolean) {
   console.log(`  admin user exists:   ${adminExists ? "yes" : "no"}`);
 }
 
+/** Starter coupons, created once by code (never changed afterwards, even in sync mode). */
+async function seedCoupons(): Promise<number> {
+  const coupons = [
+    {
+      code: "WELCOME10",
+      description: "10% off your order",
+      type: "PERCENT",
+      value: 10,
+      minOrderPaise: 0,
+    },
+    {
+      code: "SAVE100",
+      description: "₹100 off orders of ₹999 or more",
+      type: "FLAT",
+      value: 10000,
+      minOrderPaise: 99900,
+    },
+    {
+      code: "TEA15",
+      description: "15% off orders of ₹499 or more",
+      type: "PERCENT",
+      value: 15,
+      minOrderPaise: 49900,
+    },
+  ] as const;
+  let created = 0;
+  for (const coupon of coupons) {
+    const existing = await db.coupon.findUnique({
+      where: { code: coupon.code },
+    });
+    if (existing) continue;
+    await db.coupon.create({ data: coupon });
+    created += 1;
+  }
+  return created;
+}
+
 async function main() {
   console.log(
     SYNC
@@ -173,6 +210,7 @@ async function main() {
   const started = performance.now();
   const tally = await seedProducts();
   const adminEnsured = await seedAdmin();
+  console.log(`Coupons: ${await seedCoupons()} created.`);
   const seconds = ((performance.now() - started) / 1000).toFixed(1);
   console.log(
     `Products: ${tally.productsCreated} created, ${tally.productsUpdated} updated. ` +

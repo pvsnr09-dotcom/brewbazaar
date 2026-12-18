@@ -9,6 +9,13 @@ import { grindLabel } from "@/lib/labels";
 import { formatPrice } from "@/lib/money";
 import { requireUser } from "@/server/auth/current-user";
 import { getCart } from "@/server/cart";
+import {
+  checkCartCoupon,
+  getCartCouponCode,
+  listCoupons,
+} from "@/server/coupons";
+import { CouponBox } from "@/components/coupon-box";
+import { couponLabel } from "@/lib/coupons";
 
 export const metadata: Metadata = { title: "Your cart" };
 
@@ -27,7 +34,16 @@ async function CartContents({
 }: Pick<PageProps<"/cart">, "searchParams">) {
   // Server-side check (the proxy's cookie check is only optimistic).
   const user = await requireUser("/cart");
-  const [cart, query] = await Promise.all([getCart(user.id), searchParams]);
+  const [cart, query, couponCode, offers] = await Promise.all([
+    getCart(user.id),
+    searchParams,
+    getCartCouponCode(user.id),
+    listCoupons(true),
+  ]);
+  const coupon = couponCode
+    ? await checkCartCoupon(couponCode, cart.subtotalPaise)
+    : null;
+  const discountPaise = coupon?.ok ? coupon.discountPaise : 0;
   const emptyCartNotice = query.notice === "empty-cart";
 
   if (cart.lines.length === 0) {
@@ -126,6 +142,38 @@ async function CartContents({
             {formatPrice(cart.subtotalPaise)}
           </span>
         </p>
+        <CouponBox
+          applied={couponCode}
+          chips={offers.map((o) => ({
+            code: o.code,
+            label: couponLabel(o.type, o.value),
+          }))}
+        />
+        {coupon && !coupon.ok && (
+          <p
+            role="alert"
+            className="text-sm text-coffee"
+            data-testid="coupon-problem"
+          >
+            {coupon.message}
+          </p>
+        )}
+        {discountPaise > 0 && (
+          <>
+            <p className="text-sm">
+              Discount ({couponCode}):{" "}
+              <span className="font-semibold" data-testid="cart-discount">
+                −{formatPrice(discountPaise)}
+              </span>
+            </p>
+            <p className="text-lg">
+              Total:{" "}
+              <span className="font-semibold" data-testid="cart-total">
+                {formatPrice(cart.subtotalPaise - discountPaise)}
+              </span>
+            </p>
+          </>
+        )}
         {cart.hasProblems ? (
           <p className="text-sm text-coffee" data-testid="checkout-blocked">
             Fix the highlighted items to check out.

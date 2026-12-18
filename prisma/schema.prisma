@@ -87,6 +87,7 @@ model User {
   reviews       Review[]
   subscriptions Subscription[]
   statusEvents  OrderStatusEvent[]
+  tickets       SupportTicket[]
 
   @@map("user")
 }
@@ -177,10 +178,12 @@ model ProductVariant {
 }
 
 model Cart {
-  id        String   @id @default(cuid())
-  userId    String   @unique @map("user_id")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id         String   @id @default(cuid())
+  userId     String   @unique @map("user_id")
+  /// The coupon applied in the cart (re-validated at checkout).
+  couponCode String?  @map("coupon_code")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   items CartItem[]
@@ -224,6 +227,9 @@ model Order {
   createdAt        DateTime         @default(now()) @map("created_at")
   fulfilmentStatus FulfilmentStatus @default(PLACED) @map("fulfilment_status")
   courierName      String?          @map("courier_name")
+  /// Extras 2: the coupon used (code snapshot) and its discount in paise (0 = none).
+  couponCode       String?          @map("coupon_code")
+  discountPaise    Int              @default(0) @map("discount_paise")
   trackingNumber   String?          @map("tracking_number")
 
   user         User               @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -413,4 +419,51 @@ model OrderItemBatch {
   @@index([orderItemId])
   @@index([batchId])
   @@map("order_item_batch")
+}
+
+// Extras 2: coupons and support tickets.
+enum CouponType {
+  PERCENT
+  FLAT
+
+  @@map("coupon_type")
+}
+
+model Coupon {
+  id            String     @id @default(cuid())
+  /// Uppercase letters and digits, 3-20 (DB CHECK).
+  code          String     @unique
+  description   String
+  type          CouponType
+  /// PERCENT: 1-90; FLAT: paise > 0 (DB CHECK).
+  value         Int
+  minOrderPaise Int        @default(0) @map("min_order_paise")
+  active        Boolean    @default(true)
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  @@map("coupon")
+}
+
+enum TicketStatus {
+  OPEN
+  RESOLVED
+
+  @@map("ticket_status")
+}
+
+model SupportTicket {
+  id          String       @id @default(cuid())
+  /// Short number shown to the customer.
+  number      Int          @unique @default(autoincrement())
+  userId      String?      @map("user_id")
+  email       String
+  subject     String
+  description String
+  status      TicketStatus @default(OPEN)
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("support_ticket")
 }

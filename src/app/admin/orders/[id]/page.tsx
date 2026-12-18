@@ -70,6 +70,12 @@ async function OrderDetail({
         ))}
       </ul>
 
+      {order.discountPaise > 0 && (
+        <p className="mt-2 text-sm" data-testid="admin-order-discount">
+          Coupon {order.couponCode}: −{formatPrice(order.discountPaise)}
+        </p>
+      )}
+
       {order.status === "PAID" ? (
         <>
           <h2 className="mt-8 font-display text-xl font-semibold">Tracking</h2>

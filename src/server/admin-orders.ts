@@ -85,6 +85,8 @@ export async function listAdminOrders({
 }
 
 export type AdminOrderDetail = AdminOrderRow & {
+  couponCode: string | null;
+  discountPaise: number;
   courierName: string | null;
   trackingNumber: string | null;
   timeline: { status: FulfilmentStatus; at: Date; by: string | null }[];
@@ -104,6 +106,8 @@ export async function getAdminOrder(
       fulfilmentStatus: true,
       totalPaise: true,
       paymentRef: true,
+      couponCode: true,
+      discountPaise: true,
       courierName: true,
       trackingNumber: true,
       user: { select: { email: true } },

@@ -57,7 +57,11 @@ export type PriceViolation = {
 };
 
 /** Every reason an order with these lines must not go through (empty = allowed). */
-export function priceViolations(lines: PricedLine[]): PriceViolation[] {
+export function priceViolations(
+  lines: PricedLine[],
+  /** An order-level discount (a coupon) on top of any per-pack markdown. */
+  orderDiscountPaise = 0,
+): PriceViolation[] {
   const violations: PriceViolation[] = [];
   for (const line of lines) {
     const base = {
@@ -84,10 +88,12 @@ export function priceViolations(lines: PricedLine[]): PriceViolation[] {
     (sum, l) => sum + l.listPricePaise * l.quantity,
     0,
   );
-  const discount = lines.reduce(
-    (sum, l) => sum + (l.listPricePaise - l.unitPricePaise) * l.quantity,
-    0,
-  );
+  const discount =
+    orderDiscountPaise +
+    lines.reduce(
+      (sum, l) => sum + (l.listPricePaise - l.unitPricePaise) * l.quantity,
+      0,
+    );
   // Integer comparison: discount / subtotal > 70 / 100.
   if (subtotal > 0 && discount * 100 > subtotal * MAX_DISCOUNT_PERCENT) {
     const worst = [...lines].sort(

@@ -6,10 +6,15 @@ import {
   mockPaymentRef,
   USE_TEST_CARD_MESSAGE,
 } from "@/lib/payment";
-import { PRICE_BLOCKED_MESSAGE, type PriceViolation } from "@/lib/price-rules";
+import {
+  PRICE_BLOCKED_MESSAGE,
+  type PriceViolation,
+  priceViolations,
+} from "@/lib/price-rules";
 import { fieldErrors } from "@/lib/validation/auth";
 import { type CheckoutInput, checkoutSchema } from "@/lib/validation/checkout";
 import { allocateStock, recordAllocations } from "@/server/batches";
+import { evaluateCoupon } from "@/server/coupons";
 import { priceGuard, recordPriceAlerts } from "@/server/price-guard";
 
 /**
@@ -62,7 +67,8 @@ export type CheckoutResult =
       items: CheckoutItemProblem[];
     }
   | { ok: false; status: 409; error: "already_submitted"; message: string }
-  | { ok: false; status: 409; error: "price_blocked"; message: string };
+  | { ok: false; status: 409; error: "price_blocked"; message: string }
+  | { ok: false; status: 409; error: "coupon_invalid"; message: string };
 
 type Failure = Exclude<CheckoutResult, { ok: true }>;
 
@@ -85,12 +91,22 @@ class CheckoutAbort extends Error {
   }
 }
 
-/** Run the wrong-price guard on the cart; blocked → abort (no order, no stock change). */
+type Priced = {
+  prices: Map<string, number>;
+  couponCode: string | null;
+  discountPaise: number;
+};
+
+/**
+ * Prices from the DB, the cart's coupon re-validated on those prices, then the wrong-price
+ * guard (with the coupon's discount) has the final say. Blocked → abort, nothing changes.
+ */
 async function guardPrices(
   client: Tx | typeof db,
   rows: CartRow[],
   now: Date,
-): Promise<Map<string, number>> {
+  couponCode: string | null,
+): Promise<Priced> {
   const guard = await priceGuard(
     client,
     rows.map((row) => ({ variantId: row.variant.id, quantity: row.quantity })),
@@ -106,7 +122,34 @@ async function guardPrices(
       },
       guard.violations,
     );
-  return new Map(guard.lines.map((l) => [l.variantId, l.unitPricePaise]));
+  let discountPaise = 0;
+  if (couponCode) {
+    const coupon = await evaluateCoupon(client, couponCode, guard.totalPaise);
+    if (!coupon.ok)
+      throw new CheckoutAbort({
+        ok: false,
+        status: 409,
+        error: "coupon_invalid",
+        message: `${coupon.message}. Remove it from your cart and try again.`,
+      });
+    discountPaise = coupon.discountPaise;
+    const violations = priceViolations(guard.lines, discountPaise);
+    if (violations.length > 0)
+      throw new CheckoutAbort(
+        {
+          ok: false,
+          status: 409,
+          error: "price_blocked",
+          message: PRICE_BLOCKED_MESSAGE,
+        },
+        violations,
+      );
+  }
+  return {
+    prices: new Map(guard.lines.map((l) => [l.variantId, l.unitPricePaise])),
+    couponCode: discountPaise > 0 || couponCode ? couponCode : null,
+    discountPaise,
+  };
 }
 
 const CART_LINE_SELECT = {
@@ -220,7 +263,7 @@ function orderData(
   input: CheckoutInput,
   rows: CartRow[],
   status: "PAID" | "FAILED",
-  prices: Map<string, number>,
+  { prices, couponCode, discountPaise }: Priced,
 ): Prisma.OrderUncheckedCreateInput {
   // Unit prices come from the guard (DB price after any markdown), never from the client.
   const unit = (row: CartRow) =>
@@ -228,7 +271,11 @@ function orderData(
   return {
     userId,
     status,
-    totalPaise: rows.reduce((sum, row) => sum + unit(row) * row.quantity, 0),
+    totalPaise:
+      rows.reduce((sum, row) => sum + unit(row) * row.quantity, 0) -
+      discountPaise,
+    couponCode,
+    discountPaise,
     fullName: input.fullName,
     phone: input.phone,
     line1: input.line1,
@@ -313,14 +360,21 @@ async function paidOrder(userId: string, input: CheckoutInput, now: Date) {
     async (tx) => {
       // Lock this user's cart row: two checkouts of the same cart (two tabs, a double click)
       // run one after the other, and the second finds the cart already empty.
-      const carts = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "cart" WHERE "user_id" = ${userId} FOR UPDATE`;
+      const carts = await tx.$queryRaw<
+        { id: string; coupon_code: string | null }[]
+      >`
+        SELECT "id", "coupon_code" FROM "cart" WHERE "user_id" = ${userId} FOR UPDATE`;
       const cartId = carts[0]?.id;
       if (!cartId) throw new CheckoutAbort(EMPTY_CART);
 
       const rows = await readCart(tx, cartId);
       checkLines(rows);
-      const prices = await guardPrices(tx, rows, now);
+      const priced = await guardPrices(
+        tx,
+        rows,
+        now,
+        carts[0]?.coupon_code ?? null,
+      );
 
       // FEFO from unexpired batches, then the unbatched remainder; packs and batches are
       // locked first, so concurrent checkouts queue and stock never goes below zero.
@@ -346,13 +400,17 @@ async function paidOrder(userId: string, input: CheckoutInput, now: Date) {
         );
 
       const order = await tx.order.create({
-        data: orderData(userId, input, rows, "PAID", prices),
+        data: orderData(userId, input, rows, "PAID", priced),
         select: {
           id: true,
           items: { select: { id: true, variantId: true, grind: true } },
         },
       });
       await tx.cartItem.deleteMany({ where: { cartId } });
+      await tx.cart.update({
+        where: { id: cartId },
+        data: { couponCode: null },
+      });
       // Cart lines are unique per (pack, grind), so each maps to exactly one order line.
       const itemIds = rows.map(
         (row) =>
@@ -379,13 +437,13 @@ async function failedOrder(
 ): Promise<string> {
   const cart = await db.cart.findUnique({
     where: { userId },
-    select: { id: true },
+    select: { id: true, couponCode: true },
   });
   const rows = cart ? await readCart(db, cart.id) : [];
   checkLines(rows);
-  const prices = await guardPrices(db, rows, now);
+  const priced = await guardPrices(db, rows, now, cart?.couponCode ?? null);
   const order = await db.order.create({
-    data: orderData(userId, input, rows, "FAILED", prices),
+    data: orderData(userId, input, rows, "FAILED", priced),
     select: { id: true },
   });
   return order.id;
