@@ -118,14 +118,13 @@ test.describe("auth", () => {
   });
 
   test("an ADMIN can open /admin and the admin API", async ({ page }) => {
-    const email = process.env.ADMIN_EMAIL;
-    const password = process.env.ADMIN_PASSWORD;
-    test.skip(!email || !password, "ADMIN_EMAIL / ADMIN_PASSWORD not set");
+    // The e2e ADMIN fixture (deleted by the teardown), so this never needs the real admin's password.
+    const { email, password } = fixtures().admin;
 
     const bodies = watchResponses(page);
     await page.goto("/login?next=%2Fadmin");
-    await page.getByTestId("login-email").fill(email!);
-    await page.getByTestId("login-password").fill(password!);
+    await page.getByTestId("login-email").fill(email);
+    await page.getByTestId("login-password").fill(password);
     await page.getByTestId("login-submit").click();
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByTestId("admin-dashboard")).toBeVisible();

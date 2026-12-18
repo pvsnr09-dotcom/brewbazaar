@@ -35,6 +35,11 @@ export type E2eFixtures = {
   teaSlug: string;
   /** A PAID order that belongs to users.other. */
   otherOrderId: string;
+  /** An ADMIN account (e2e+…-admin@example.com), deleted by the teardown like the others. */
+  admin: E2eUser;
+  /** Products only the admin tests change: one to edit, one to hide. */
+  adminEdit: { id: string; slug: string };
+  adminHide: { id: string; slug: string };
 };
 
 export const FIXTURES_ENV = "E2E_FIXTURES";
@@ -137,7 +142,57 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
     select: { id: true },
   });
 
-  return { users, productSlug, teaSlug, otherOrderId: otherOrder.id };
+  const adminPassword = `e2e-${randomUUID()}`;
+  const admin = {
+    email: `e2e+${stamp}-admin@example.com`,
+    password: adminPassword,
+  };
+  await db.user.create({
+    data: {
+      email: admin.email,
+      passwordHash: await hashPassword(adminPassword),
+      role: "ADMIN",
+    },
+  });
+
+  const adminProduct = async (suffix: string) => {
+    const slug = `${E2E_PRODUCT_PREFIX}${stamp}-${suffix}`;
+    const product = await db.product.create({
+      data: {
+        slug,
+        name: `E2E Admin ${suffix} ${stamp}`,
+        type: "TEA",
+        origin,
+        originCountries: originCountries(origin),
+        description:
+          "Automated-test product, created and deleted by the E2E suite. Not for sale.",
+        tasteNotes: ["grassy", "citrus"],
+        roastLevel: null,
+        imageUrl: "/products/_placeholder-tea.svg",
+        brewWaterMl: 200,
+        brewTempC: 80,
+        brewTimeSec: 120,
+        variants: {
+          create: [
+            { sizeGrams: 100, pricePaise: 25900, stock: 10 },
+            { sizeGrams: 250, pricePaise: 55900, stock: 10 },
+          ],
+        },
+      },
+      select: { id: true, slug: true },
+    });
+    return product;
+  };
+
+  return {
+    users,
+    productSlug,
+    teaSlug,
+    otherOrderId: otherOrder.id,
+    admin,
+    adminEdit: await adminProduct("edit"),
+    adminHide: await adminProduct("hide"),
+  };
 }
 
 /** Counts of everything the E2E suite may leave behind (all should be 0 after teardown). */
