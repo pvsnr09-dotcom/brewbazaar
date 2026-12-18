@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import { ChatLauncher } from "@/components/chat-launcher";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             BrewBazaar: loose tea &amp; coffee, chosen by taste.
           </div>
         </footer>
+        <ChatLauncher />
       </body>
     </html>
   );

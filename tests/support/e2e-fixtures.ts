@@ -13,6 +13,13 @@ export const E2E_PRODUCT_PREFIX = "e2e-";
 
 export type E2eUser = { email: string; password: string };
 
+/** Support tickets by e2e users (by id, or by email once the user is gone). */
+function e2eTickets(ids: string[], users: { email: string }[]) {
+  return {
+    OR: [{ userId: { in: ids } }, { email: { in: users.map((u) => u.email) } }],
+  };
+}
+
 /** Price alerts raised by E2E products (their names all start "E2E "). */
 const E2E_ALERT = {
   OR: [
@@ -43,6 +50,8 @@ export const E2E_USER_ROLES = [
   "reviewer3", // 7c: bought `reviewed`, writes the 3rd review in the test
   "subscriber", // 7e: subscribes to `subscribable` in the test, then cancels
   "blocked", // 9.1: has `cheap` (₹1) in the cart; checkout is blocked by the price guard
+  "couponer", // extras 2: has 2 × 100 g of `coupontea` in the cart, applies a coupon
+  "chatter", // extras 2: reports an issue through the chat
 ] as const;
 export type E2eUserRole = (typeof E2E_USER_ROLES)[number];
 
@@ -515,6 +524,23 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
     },
   });
 
+  // Extras 2: the couponer's cart (2 × 100 g of a plain tea at ₹299 = ₹598).
+  const couponTea = await plainProduct(
+    db,
+    `${E2E_PRODUCT_PREFIX}${stamp}-coupontea`,
+    `E2E Coupon Tea ${stamp}`,
+  );
+  await db.cart.create({
+    data: {
+      userId: ids.couponer,
+      items: {
+        create: [
+          { variantId: couponTea.variants[0]!.id, grind: null, quantity: 2 },
+        ],
+      },
+    },
+  });
+
   const reviewers = ["reviewer1", "reviewer2", "reviewer3"] as const;
   for (const role of reviewers) {
     await db.user.update({
@@ -608,6 +634,8 @@ export async function countE2eLeftovers(db: Db) {
     summaries,
     subscriptions,
     priceAlerts,
+    tickets,
+    coupons,
   ] = await Promise.all([
     db.product.count({ where: e2eProduct }),
     db.order.count({ where: { userId: { in: ids } } }),
@@ -622,6 +650,8 @@ export async function countE2eLeftovers(db: Db) {
       },
     }),
     db.priceAlert.count({ where: E2E_ALERT }),
+    db.supportTicket.count({ where: e2eTickets(ids, users) }),
+    db.coupon.count({ where: { code: { startsWith: "E2E" } } }),
   ]);
   return {
     e2eUsers: users.length,
@@ -632,6 +662,8 @@ export async function countE2eLeftovers(db: Db) {
     e2eSummaries: summaries,
     e2eSubscriptions: subscriptions,
     e2ePriceAlerts: priceAlerts,
+    e2eTickets: tickets,
+    e2eCoupons: coupons,
   };
 }
 
@@ -662,6 +694,12 @@ export async function deleteE2eData(db: Db) {
     },
   });
   const alerts = await db.priceAlert.deleteMany({ where: E2E_ALERT });
+  const tickets = await db.supportTicket.deleteMany({
+    where: e2eTickets(ids, users),
+  });
+  const coupons = await db.coupon.deleteMany({
+    where: { code: { startsWith: "E2E" } },
+  });
   const orders = await db.order.deleteMany({ where: { userId: { in: ids } } });
   const removedUsers = await db.user.deleteMany({ where: { id: { in: ids } } });
   const products = await db.product.deleteMany({
@@ -672,6 +710,8 @@ export async function deleteE2eData(db: Db) {
     summaries: summaries.count,
     subscriptions: subscriptions.count,
     priceAlerts: alerts.count,
+    tickets: tickets.count,
+    coupons: coupons.count,
     orders: orders.count,
     users: removedUsers.count,
     products: products.count,

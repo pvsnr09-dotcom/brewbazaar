@@ -16,6 +16,8 @@ export const LIMITS = {
   geoLookupsPerIp: { max: 20, windowSec: 10 * 60 },
   /** AI taste-match quizzes from one IP address (each may call the model). */
   tasteMatchPerIp: { max: 10, windowSec: 60 * 60 },
+  /** Chat messages from one IP address. */
+  chatPerIp: { max: 60, windowSec: 10 * 60 },
 } as const;
 
 export type Limit = { max: number; windowSec: number };

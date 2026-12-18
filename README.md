@@ -133,6 +133,13 @@ The extras from the brief (Phase 7; details and measurements in [docs/phase-7-re
 | 7d Taste match     | `/taste-match` (also in the header): answer 3 questions, get 2 products with tips. Without an API key the live site uses the labelled rule-based matcher.                                                   |
 | 7e Subscriptions   | On any product page press **Subscribe monthly**, choose a pack (and grind), address and test card: the first order is placed, and `/account` lists the subscription with Cancel.                            |
 | Brewing guide      | Any product page, under "Brewing guide".                                                                                                                                                                    |
+| 9.1 Wrong-price guard | Every order path re-prices from the DB; a pack below its minimum or ₹50, or >70% total discount, is blocked ("This item can't be bought right now…") and logged at `/admin/price-alerts`. Admin price edits over 50% need **Confirm**. |
+| 9.2 Product video  | Admin pastes a YouTube link on the product form; the page shows "Watch how it's brewed" below the brewing guide and loads YouTube only after **Play**. No seed product has a video yet. |
+| 9.3 Order tracking | `/admin/orders/<id>`: **Move to …** one step at a time and courier details. Customers see a dated timeline on their order and can **Cancel order** while it is Placed (stock goes back). |
+| 10.1 Expiry batches | Add batches on the admin product form; orders sell the soonest-expiring batch and never an expired one. Packs ≤ 60/30 days from expiry show "Best before soon" at 10%/25% off; `/admin/expiry` lists 90-day risk. |
+| 10.2 AI price check | Saving a price asks the AI for a second opinion and the daily cron scans the catalogue. No `ANTHROPIC_API_KEY` is set on the live site, so it shows "AI check unavailable; rules check only" and never blocks on AI. |
+| Coupons            | `/offers` (in the header) lists codes WELCOME10, SAVE100 (₹100 off ≥ ₹999), TEA15 (15% off ≥ ₹499); apply one in the cart. Admins manage them at `/admin/coupons`. |
+| Chatbot            | **Help & chat** (bottom right): suggests real products, answers product questions from our data, and opens support tickets (`/account/tickets`, `/admin/tickets`). Runs in rule-based "Quick help mode" until `ANTHROPIC_API_KEY` is set. |
 
 Other things built beyond the minimum:
 
@@ -184,3 +191,7 @@ Every row is from a real run on 2026-12-18. **Live** means the Playwright suite 
 | 8   | A normal user typing any `/admin` address gets a 404, and every admin action or API answers 403 (_wrong use_)                    | Live, 2026-12-18           | Pass   |
 | 9   | Someone who hasn't bought a product can't review it: no form on the page, and the API answers 403 `not_buyer` (_wrong use_)      | Live + test DB, 2026-12-18 | Pass   |
 | 10  | The subscription cron without the secret answers 401 (_wrong use_); with it, two runs in the same month create exactly one order | Live + test DB, 2026-12-18 | Pass   |
+| 11  | A pack priced at ₹1 (set straight in the DB) can't be bought: no order, stock unchanged, a price alert is logged (_wrong use_) | Test DB (integration + E2E), 2026-12-18 | Pass |
+| 12  | Cancelling a Placed order restores that pack's stock (and batches) exactly once; cancelling after Packed is refused | Test DB, 2026-12-18 | Pass |
+| 13  | An unknown coupon code is rejected ("This code isn't valid"), and so is one under its minimum (_wrong use_) | Test DB, 2026-12-18 | Pass |
+| 14  | The chatbot suggests only real, active products (name, price, link) and refuses a prompt-injection message (_wrong use_) | Test DB (integration + E2E), 2026-12-18 | Pass |
