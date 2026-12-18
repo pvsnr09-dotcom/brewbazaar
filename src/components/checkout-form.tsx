@@ -1,5 +1,7 @@
 "use client";
 
+import { useHydrated } from "@/lib/use-hydrated";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -44,6 +46,7 @@ function readString(body: unknown, key: "orderId" | "error"): string | null {
 export function CheckoutForm({ idempotencyKey }: { idempotencyKey: string }) {
   const router = useRouter();
   const [key, setKey] = useState(idempotencyKey);
+  const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [alert, setAlert] = useState<Alert | null>(null);
@@ -116,6 +119,7 @@ export function CheckoutForm({ idempotencyKey }: { idempotencyKey: string }) {
 
   return (
     <form
+      method="post"
       noValidate
       data-testid="checkout-form"
       onSubmit={(event) => {
@@ -191,7 +195,7 @@ export function CheckoutForm({ idempotencyKey }: { idempotencyKey: string }) {
 
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || !hydrated}
         data-testid="place-order"
         className="w-full rounded-full bg-brown px-6 py-3 font-semibold text-cream hover:bg-brown/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-60"
       >

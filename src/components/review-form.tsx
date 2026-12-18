@@ -1,5 +1,7 @@
 "use client";
 
+import { useHydrated } from "@/lib/use-hydrated";
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { readErrorMessage } from "@/lib/cart-events";
@@ -34,6 +36,7 @@ export function ReviewForm({
   const router = useRouter();
   const [rating, setRating] = useState<number | null>(initial?.rating ?? null);
   const [text, setText] = useState(initial?.body ?? "");
+  const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
@@ -79,6 +82,7 @@ export function ReviewForm({
 
   return (
     <form
+      method="post"
       noValidate
       data-testid="review-form"
       onSubmit={(event) => {
@@ -169,7 +173,7 @@ export function ReviewForm({
       )}
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || !hydrated}
         data-testid="review-submit"
         className="min-h-11 rounded-full bg-brown px-6 py-2 font-semibold text-cream hover:bg-brown/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brown disabled:opacity-60"
       >

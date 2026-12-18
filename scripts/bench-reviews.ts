@@ -164,11 +164,14 @@ async function main() {
 
     const times: number[] = [];
     let summaryAtMs: number | null = null;
+    let countAtMs: number | null = null;
     const windowStart = performance.now();
     while (performance.now() - windowStart < windowSec * 1000) {
       const start = performance.now();
       const html = await (await fetch(`${base}/products/${slug}`)).text();
       times.push(performance.now() - start);
+      if (countAtMs === null && html.includes(">3 reviews<"))
+        countAtMs = performance.now() - windowStart;
       if (summaryAtMs === null && html.includes('data-testid="review-summary"'))
         summaryAtMs = performance.now() - windowStart;
     }
@@ -183,6 +186,11 @@ async function main() {
     console.log(
       `Product page during generation: ${times.length} requests, p50 ${percentile(sorted, 50).toFixed(0)} ms, ` +
         `p95 ${percentile(sorted, 95).toFixed(0)} ms, max ${sorted.at(-1)!.toFixed(0)} ms`,
+    );
+    console.log(
+      countAtMs === null
+        ? "Review count: still not updated at the end of the window."
+        : `Review count "3 reviews" first shown ${(countAtMs / 1000).toFixed(1)} s after the save.`,
     );
     console.log(
       summaryAtMs === null

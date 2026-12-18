@@ -1,5 +1,7 @@
 "use client";
 
+import { useHydrated } from "@/lib/use-hydrated";
+
 import { useState, type FormEvent } from "react";
 import { FormField } from "@/components/form-field";
 
@@ -16,6 +18,7 @@ async function submitJson(url: string, body: Record<string, unknown>) {
 }
 
 function useAuthForm(url: string, next: string, fields: string[]) {
+  const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -51,7 +54,7 @@ function useAuthForm(url: string, next: string, fields: string[]) {
     setPending(false);
   }
 
-  return { pending, formError, errors, onSubmit };
+  return { hydrated, pending, formError, errors, onSubmit };
 }
 
 function FormError({ message }: { message: string | null }) {
@@ -71,13 +74,14 @@ const BUTTON =
   "w-full rounded-full bg-brown px-6 py-3 font-semibold text-cream hover:bg-brown/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brown disabled:opacity-60";
 
 export function LoginForm({ next }: { next: string }) {
-  const { pending, formError, errors, onSubmit } = useAuthForm(
+  const { hydrated, pending, formError, errors, onSubmit } = useAuthForm(
     "/api/auth/login",
     next,
     ["email", "password"],
   );
   return (
     <form
+      method="post"
       onSubmit={onSubmit}
       noValidate
       data-testid="login-form"
@@ -102,7 +106,7 @@ export function LoginForm({ next }: { next: string }) {
       />
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || !hydrated}
         data-testid="login-submit"
         className={BUTTON}
       >
@@ -113,13 +117,14 @@ export function LoginForm({ next }: { next: string }) {
 }
 
 export function SignupForm({ next }: { next: string }) {
-  const { pending, formError, errors, onSubmit } = useAuthForm(
+  const { hydrated, pending, formError, errors, onSubmit } = useAuthForm(
     "/api/auth/signup",
     next,
     ["name", "email", "password"],
   );
   return (
     <form
+      method="post"
       onSubmit={onSubmit}
       noValidate
       data-testid="signup-form"
@@ -153,7 +158,7 @@ export function SignupForm({ next }: { next: string }) {
       />
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || !hydrated}
         data-testid="signup-submit"
         className={BUTTON}
       >

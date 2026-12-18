@@ -1,5 +1,7 @@
 "use client";
 
+import { useHydrated } from "@/lib/use-hydrated";
+
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { roastLevelLabel } from "@/lib/labels";
@@ -134,6 +136,7 @@ export function ProductForm({
   const [slugEdited, setSlugEdited] = useState(mode === "edit");
   const [type, setType] = useState(initial.type);
   const [errors, setErrors] = useState<Errors>({});
+  const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -226,6 +229,7 @@ export function ProductForm({
   return (
     <form
       ref={formRef}
+      method="post"
       noValidate
       data-testid="product-form"
       onSubmit={(event) => {
@@ -526,7 +530,7 @@ export function ProductForm({
 
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || !hydrated}
         data-testid="product-save"
         className="min-h-11 w-full rounded-full bg-brown px-6 py-3 font-semibold text-cream hover:bg-brown/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
