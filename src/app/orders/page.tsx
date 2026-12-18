@@ -54,7 +54,10 @@ async function OrderList() {
             className="grid gap-1 p-4 hover:bg-cream-deep/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brown sm:grid-cols-[1fr_auto] sm:items-center"
           >
             <span>
-              <span className="block font-semibold" data-testid="order-number">
+              <span
+                className="block font-semibold break-all"
+                data-testid="order-number"
+              >
                 Order #{order.id}
               </span>
               <span className="block text-sm text-brown-muted">

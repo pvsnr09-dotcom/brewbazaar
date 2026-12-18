@@ -84,7 +84,7 @@ async function Catalog({
               href={chip.href}
               data-testid="filter-chip"
               aria-label={`Remove filter: ${chip.label}`}
-              className="inline-flex items-center gap-1 rounded-full bg-cream-deep px-3 py-1 text-sm hover:bg-line focus-visible:outline-2 focus-visible:outline-brown"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-cream-deep px-4 text-sm hover:bg-line focus-visible:outline-2 focus-visible:outline-brown"
             >
               {chip.label}
               <span aria-hidden="true">×</span>
@@ -94,7 +94,7 @@ async function Catalog({
             <Link
               href="/products"
               data-testid="clear-all"
-              className="text-sm font-medium underline underline-offset-4"
+              className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brown"
             >
               Clear all
             </Link>

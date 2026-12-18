@@ -43,17 +43,23 @@ async function AccountDetails() {
         aria-label="Account"
         className="flex flex-wrap gap-3 text-sm font-medium"
       >
-        <Link href="/orders" className="underline underline-offset-4">
+        <Link
+          href="/orders"
+          className="inline-flex min-h-11 items-center rounded-full px-2 underline underline-offset-4 hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-brown"
+        >
           Your orders
         </Link>
-        <Link href="/cart" className="underline underline-offset-4">
+        <Link
+          href="/cart"
+          className="inline-flex min-h-11 items-center rounded-full px-2 underline underline-offset-4 hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-brown"
+        >
           Your cart
         </Link>
         {user.role === "ADMIN" && (
           <Link
             href="/admin"
             data-testid="admin-link"
-            className="underline underline-offset-4"
+            className="inline-flex min-h-11 items-center rounded-full px-2 underline underline-offset-4 hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-brown"
           >
             Admin dashboard
           </Link>

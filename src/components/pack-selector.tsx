@@ -129,7 +129,7 @@ export function PackSelector({
               <label
                 key={value}
                 data-testid={`grind-option-${value}`}
-                className="flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white/60 px-4 py-2 text-sm has-checked:border-brown has-checked:ring-2 has-checked:ring-brown has-focus-visible:outline-2 has-focus-visible:outline-brown"
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-white/60 px-4 text-sm has-checked:border-brown has-checked:ring-2 has-checked:ring-brown has-focus-visible:outline-2 has-focus-visible:outline-brown"
               >
                 <input
                   type="radio"

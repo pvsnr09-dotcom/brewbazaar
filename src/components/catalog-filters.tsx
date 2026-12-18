@@ -25,7 +25,7 @@ export function CatalogFilterForm({
       className="rounded-2xl border border-line bg-white/60 p-4 lg:self-start"
       data-testid="filter-panel"
     >
-      <summary className="cursor-pointer font-semibold lg:hidden">
+      <summary className="flex min-h-11 cursor-pointer items-center font-semibold lg:hidden">
         Filters
       </summary>
       <Form
@@ -44,7 +44,7 @@ export function CatalogFilterForm({
             defaultValue={filters.q ?? ""}
             placeholder="Name, origin or taste"
             data-testid="filter-q"
-            className="mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-brown"
+            className="mt-1 block min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-brown"
           />
         </div>
 
@@ -58,7 +58,7 @@ export function CatalogFilterForm({
             ].map((option) => (
               <label
                 key={option.value || "all"}
-                className="flex items-center gap-2"
+                className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 pr-1"
               >
                 <input
                   type="radio"
@@ -78,7 +78,10 @@ export function CatalogFilterForm({
           <legend className={LEGEND}>Origin</legend>
           <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm lg:grid-cols-1">
             {options.countries.map((country) => (
-              <label key={country} className="flex items-center gap-2">
+              <label
+                key={country}
+                className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 pr-1"
+              >
                 <input
                   type="checkbox"
                   name="origin"
@@ -97,7 +100,10 @@ export function CatalogFilterForm({
           <legend className={LEGEND}>Taste (all of)</legend>
           <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
             {options.tastes.map((note) => (
-              <label key={note} className="flex items-center gap-2">
+              <label
+                key={note}
+                className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 pr-1"
+              >
                 <input
                   type="checkbox"
                   name="taste"
@@ -116,7 +122,10 @@ export function CatalogFilterForm({
           <legend className={LEGEND}>Roast (coffee)</legend>
           <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm lg:grid-cols-1">
             {ROAST_LEVEL_VALUES.map((roast) => (
-              <label key={roast} className="flex items-center gap-2">
+              <label
+                key={roast}
+                className="flex min-h-11 min-w-11 cursor-pointer items-center gap-2 pr-1"
+              >
                 <input
                   type="checkbox"
                   name="roast"
@@ -135,13 +144,13 @@ export function CatalogFilterForm({
           <button
             type="submit"
             data-testid="filter-submit"
-            className="rounded-full bg-brown px-5 py-2 text-sm font-semibold text-cream hover:bg-brown/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
+            className="min-h-11 rounded-full bg-brown px-5 text-sm font-semibold text-cream hover:bg-brown/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
           >
             Apply filters
           </button>
           <Link
             href="/products"
-            className="text-sm font-medium underline underline-offset-4"
+            className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brown"
           >
             Clear all
           </Link>

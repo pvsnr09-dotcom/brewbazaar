@@ -64,7 +64,7 @@ async function OrderDetails({
 
       <header className="space-y-2">
         <h1
-          className="font-display text-3xl font-semibold"
+          className="font-display text-2xl font-semibold break-all sm:text-3xl"
           data-testid="order-number"
         >
           Order #{order.id}

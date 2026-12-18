@@ -50,7 +50,7 @@ export function FormField({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
         data-testid={testId}
-        className="mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 text-brown focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brown aria-invalid:border-coffee"
+        className="mt-1 block min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2 text-brown focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brown aria-invalid:border-coffee"
       />
       {hint && (
         <p id={`${id}-hint`} className="mt-1 text-xs text-brown-muted">

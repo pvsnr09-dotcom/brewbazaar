@@ -140,7 +140,7 @@ async function ProductsList({
         </p>
       ) : (
         <div
-          className="mt-4 overflow-x-auto rounded-2xl border border-line bg-white/60"
+          className="relative mt-4 overflow-x-auto rounded-2xl border border-line bg-white/60"
           role="region"
           aria-label="Products table"
           tabIndex={0}

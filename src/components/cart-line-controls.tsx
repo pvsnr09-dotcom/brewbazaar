@@ -71,14 +71,14 @@ export function CartLineControls({
             value={value}
             onChange={(event) => setValue(event.target.value)}
             data-testid="line-quantity"
-            className="mt-0.5 w-20 rounded-lg border border-line bg-white px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brown"
+            className="mt-0.5 min-h-11 w-20 rounded-lg border border-line bg-white px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brown"
           />
         </div>
         <button
           type="submit"
           disabled={busy || value === String(quantity)}
           data-testid="line-update"
-          className="rounded-full border border-brown px-3 py-1 text-sm font-medium hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 rounded-full border border-brown px-4 text-sm font-medium hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50"
         >
           Update
         </button>
@@ -88,7 +88,7 @@ export function CartLineControls({
           onClick={() => void send("DELETE")}
           data-testid="line-remove"
           aria-label={`Remove ${productLabel}`}
-          className="rounded-full px-3 py-1 text-sm font-medium text-brown-muted underline underline-offset-4 hover:text-brown focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-50"
+          className="min-h-11 rounded-full px-4 text-sm font-medium text-brown-muted underline underline-offset-4 hover:text-brown focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-50"
         >
           Remove
         </button>

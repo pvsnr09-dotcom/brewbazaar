@@ -38,23 +38,20 @@ export function CartLink({ className }: { className: string }) {
   }, []);
 
   return (
-    <Link
-      href="/cart"
-      className={className}
-      data-testid="nav-cart"
-      aria-label={
-        count > 0 ? `Cart, ${count} item${count === 1 ? "" : "s"}` : "Cart"
-      }
-    >
+    <Link href="/cart" className={className} data-testid="nav-cart">
+      {/* The visible text is part of the accessible name ("Cart 2 items"), as WCAG 2.5.3 asks. */}
       Cart
       {count > 0 && (
-        <span
-          data-testid="cart-count"
-          aria-hidden="true"
-          className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-coffee px-1.5 text-xs font-semibold text-cream"
-        >
-          {count}
-        </span>
+        <>
+          {" "}
+          <span
+            data-testid="cart-count"
+            className="ml-1 inline-flex min-w-5 items-center justify-center rounded-full bg-coffee px-1.5 text-xs font-semibold text-cream"
+          >
+            {count}
+          </span>
+          <span className="sr-only"> item{count === 1 ? "" : "s"}</span>
+        </>
       )}
     </Link>
   );

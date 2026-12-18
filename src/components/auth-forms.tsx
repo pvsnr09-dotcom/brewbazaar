@@ -181,7 +181,7 @@ export function LogoutButton() {
       onClick={logOut}
       disabled={pending}
       data-testid="logout-button"
-      className="rounded-full border border-brown px-5 py-2 text-sm font-semibold hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60"
+      className="min-h-11 rounded-full border border-brown px-5 text-sm font-semibold hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60"
     >
       {pending ? "Logging out…" : "Log out"}
     </button>

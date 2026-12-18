@@ -13,7 +13,13 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
-const PATHS = ["/", "/products", "/products/darjeeling-first-flush"];
+// Phase 6 key pages: home, catalogue, one tea page and one coffee page.
+const PATHS = [
+  "/",
+  "/products",
+  "/products/darjeeling-first-flush",
+  "/products/monsooned-malabar",
+];
 const LOCAL_BASE = "http://localhost:3000";
 
 function chromePath(): string | undefined {
