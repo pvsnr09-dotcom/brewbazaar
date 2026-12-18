@@ -123,6 +123,7 @@ function orderCreate(
     pincode: address.pincode,
     paymentRef: mockPaymentRef("approved"),
     idempotencyKey: subscriptionOrderKey(subscriptionId, period),
+    statusEvents: { create: [{ status: "PLACED", byUserId: null }] },
     items: {
       create: [
         {

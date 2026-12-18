@@ -60,6 +60,18 @@ enum OrderStatus {
   @@map("order_status")
 }
 
+/// Phase 9.3: where a PAID order is. Moves forward one step at a time; CANCELLED only from PLACED.
+enum FulfilmentStatus {
+  PLACED
+  PACKED
+  SHIPPED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+
+  @@map("fulfilment_status")
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -74,6 +86,7 @@ model User {
   sessions      Session[]
   reviews       Review[]
   subscriptions Subscription[]
+  statusEvents  OrderStatusEvent[]
 
   @@map("user")
 }
@@ -194,23 +207,27 @@ model CartItem {
 }
 
 model Order {
-  id             String      @id @default(cuid())
-  userId         String      @map("user_id")
-  status         OrderStatus
-  totalPaise     Int         @map("total_paise")
-  fullName       String      @map("full_name")
-  phone          String
-  line1          String
-  line2          String?
-  city           String
-  state          String
-  pincode        String
-  paymentRef     String?     @map("payment_ref")
-  idempotencyKey String      @unique @map("idempotency_key")
-  createdAt      DateTime    @default(now()) @map("created_at")
+  id               String           @id @default(cuid())
+  userId           String           @map("user_id")
+  status           OrderStatus
+  totalPaise       Int              @map("total_paise")
+  fullName         String           @map("full_name")
+  phone            String
+  line1            String
+  line2            String?
+  city             String
+  state            String
+  pincode          String
+  paymentRef       String?          @map("payment_ref")
+  idempotencyKey   String           @unique @map("idempotency_key")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  fulfilmentStatus FulfilmentStatus @default(PLACED) @map("fulfilment_status")
+  courierName      String?          @map("courier_name")
+  trackingNumber   String?          @map("tracking_number")
 
-  user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  items OrderItem[]
+  user         User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items        OrderItem[]
+  statusEvents OrderStatusEvent[]
 
   @@index([userId])
   @@map("order")
@@ -342,4 +359,20 @@ model PriceAlert {
 
   @@index([createdAt])
   @@map("price_alert")
+}
+
+// Phase 9.3: one row per fulfilment status change (the customer's timeline).
+model OrderStatusEvent {
+  id       String           @id @default(cuid())
+  orderId  String           @map("order_id")
+  status   FulfilmentStatus
+  at       DateTime         @default(now())
+  /// Who made the change; null = the system (or a user since deleted).
+  byUserId String?          @map("by_user_id")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  by    User? @relation(fields: [byUserId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, at])
+  @@map("order_status_event")
 }

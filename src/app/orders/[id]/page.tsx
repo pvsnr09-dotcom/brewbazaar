@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CancelOrderButton } from "@/components/cancel-order-button";
 import { OrderStatusBadge } from "@/components/order-status";
+import { OrderTimeline } from "@/components/order-timeline";
+import { canCancel } from "@/lib/fulfilment";
 import { BlockSkeleton, PageShell } from "@/components/page-shell";
 import { formatOrderDate, grindLabel } from "@/lib/labels";
 import { formatPrice } from "@/lib/money";
@@ -124,6 +127,45 @@ async function OrderDetails({
         <span>Total</span>
         <span data-testid="order-total">{formatPrice(order.totalPaise)}</span>
       </p>
+
+      {order.status === "PAID" && (
+        <section
+          aria-labelledby="tracking-heading"
+          data-testid="order-tracking"
+          className="rounded-2xl border border-line p-5 text-sm"
+        >
+          <h2 id="tracking-heading" className="font-semibold">
+            Tracking
+          </h2>
+          <div className="mt-3">
+            <OrderTimeline
+              current={order.fulfilmentStatus}
+              events={order.statusEvents}
+            />
+          </div>
+          {(order.courierName || order.trackingNumber) && (
+            <p className="mt-3" data-testid="order-courier">
+              {order.courierName ?? "Courier"}
+              {order.trackingNumber && (
+                <>
+                  {" "}
+                  · tracking number{" "}
+                  <span className="font-mono">{order.trackingNumber}</span>
+                </>
+              )}
+            </p>
+          )}
+          {canCancel(order.fulfilmentStatus) && (
+            <div className="mt-4">
+              <p className="mb-2 text-brown-muted">
+                You can cancel until the order is packed. The packs go back into
+                stock.
+              </p>
+              <CancelOrderButton orderId={order.id} />
+            </div>
+          )}
+        </section>
+      )}
 
       <section
         aria-labelledby="delivery-heading"

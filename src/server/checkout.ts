@@ -237,6 +237,10 @@ function orderData(
     pincode: input.pincode,
     paymentRef: mockPaymentRef(status === "PAID" ? "approved" : "declined"),
     idempotencyKey: input.idempotencyKey,
+    // A paid order's tracking timeline starts at PLACED.
+    ...(status === "PAID" && {
+      statusEvents: { create: [{ status: "PLACED", byUserId: userId }] },
+    }),
     items: {
       create: rows.map((row) => ({
         variantId: row.variant.id,

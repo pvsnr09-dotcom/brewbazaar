@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import type { FulfilmentValue } from "@/lib/fulfilment";
 import type { GrindValue, OrderStatusValue } from "@/lib/labels";
 
 /**
@@ -30,6 +31,10 @@ export type OrderLine = {
 export type OrderDetail = Omit<OrderSummary, "itemCount"> & {
   itemCount: number;
   paymentRef: string | null;
+  fulfilmentStatus: FulfilmentValue;
+  courierName: string | null;
+  trackingNumber: string | null;
+  statusEvents: { status: FulfilmentValue; at: Date }[];
   address: {
     fullName: string;
     phone: string;
@@ -80,6 +85,13 @@ export async function getOrderForUser(
       status: true,
       totalPaise: true,
       paymentRef: true,
+      fulfilmentStatus: true,
+      courierName: true,
+      trackingNumber: true,
+      statusEvents: {
+        orderBy: [{ at: "asc" }, { id: "asc" }],
+        select: { status: true, at: true },
+      },
       fullName: true,
       phone: true,
       line1: true,

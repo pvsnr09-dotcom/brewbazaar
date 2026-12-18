@@ -5,6 +5,7 @@ import { AdminNav } from "@/components/admin/admin-nav";
 import { OrderStatusBadge } from "@/components/order-status";
 import { BlockSkeleton } from "@/components/page-shell";
 import { formatOrderDate, grindLabel, orderStatusLabel } from "@/lib/labels";
+import { FULFILMENT_STATUSES, fulfilmentLabel } from "@/lib/fulfilment";
 import { formatPrice } from "@/lib/money";
 import { adminOrdersQuerySchema, ORDER_STATUSES } from "@/lib/validation/admin";
 import { listAdminOrders } from "@/server/admin-orders";
@@ -34,9 +35,11 @@ async function OrdersList({
   await requireAdmin("/admin/orders");
   const query = adminOrdersQuerySchema.parse(params);
   const { orders, total, page, pageCount } = await listAdminOrders(query);
+  const filtered = query.status || query.fulfilment;
   const pageHref = (n: number) =>
     `/admin/orders?${new URLSearchParams({
       ...(query.status ? { status: query.status } : {}),
+      ...(query.fulfilment ? { fulfilment: query.fulfilment } : {}),
       page: String(n),
     })}`;
 
@@ -71,6 +74,28 @@ async function OrdersList({
             ))}
           </select>
         </div>
+        <div>
+          <label
+            htmlFor="order-fulfilment"
+            className="block text-sm font-medium"
+          >
+            Tracking
+          </label>
+          <select
+            id="order-fulfilment"
+            name="fulfilment"
+            defaultValue={query.fulfilment ?? ""}
+            data-testid="admin-order-fulfilment-filter"
+            className="mt-1 block min-h-11 rounded-lg border border-line bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brown"
+          >
+            <option value="">Any</option>
+            {FULFILMENT_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {fulfilmentLabel(status)}
+              </option>
+            ))}
+          </select>
+        </div>
         <button
           type="submit"
           className="min-h-11 rounded-full border border-brown px-5 font-semibold hover:bg-cream-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
@@ -89,7 +114,7 @@ async function OrdersList({
           data-testid="admin-orders-empty"
           className="mt-4 rounded-2xl border border-dashed border-line p-6 text-brown-muted"
         >
-          No orders{query.status ? " with this status" : " yet"}.
+          No orders{filtered ? " with this status" : " yet"}.
         </p>
       ) : (
         <ul className="mt-4 space-y-4">
@@ -102,10 +127,20 @@ async function OrdersList({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold">
-                  <span className="sr-only">Order </span>
-                  <span className="break-all">{order.id}</span>
+                  <Link
+                    href={`/admin/orders/${order.id}`}
+                    data-testid="admin-order-link"
+                    className="underline-offset-4 hover:underline"
+                  >
+                    <span className="sr-only">Order </span>
+                    <span className="break-all">{order.id}</span>
+                  </Link>
                 </p>
-                <OrderStatusBadge status={order.status} />
+                <span className="flex items-center gap-2 text-sm">
+                  {order.status === "PAID" &&
+                    fulfilmentLabel(order.fulfilmentStatus)}
+                  <OrderStatusBadge status={order.status} />
+                </span>
               </div>
               <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
                 <dt className="text-brown-muted">Customer</dt>
