@@ -28,7 +28,8 @@
     "bench:checkout": "tsx scripts/bench-checkout.ts",
     "bench:admin": "tsx scripts/bench-admin.ts",
     "bench:reviews": "tsx scripts/bench-reviews.ts",
-    "ai:gates": "tsx scripts/ai-gates.ts"
+    "ai:gates": "tsx scripts/ai-gates.ts",
+    "gate:cron": "tsx scripts/cron-gate.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
