@@ -5,6 +5,9 @@ import type { Db } from "../../src/lib/db";
 
 export const TEST_DATABASE_NAME = "brewbazaar_test";
 
+/** Slug prefixes of products that tests create and delete (never used by the seed). */
+export const TEST_PRODUCT_PREFIXES = ["it-", "e2e-"] as const;
+
 /** Emails used by automated tests. Only accounts matching these may ever be deleted by tests. */
 export const TEST_EMAIL_PATTERNS = {
   /** Integration/smoke tests: it+…@example.test, smoke+…@example.test */
@@ -36,7 +39,8 @@ function run(command: string) {
   }
 }
 
-/** Deletes test accounts (sessions cascade). Returns how many were removed. */
+/** Deletes test accounts: their orders first (Order → User is RESTRICT), then the users (carts
+ *  and sessions cascade). Returns how many users were removed. */
 export async function deleteTestUsers(
   db: Db,
   pattern: RegExp,
@@ -54,6 +58,7 @@ export async function deleteTestUsers(
   });
   const ids = candidates.filter((u) => pattern.test(u.email)).map((u) => u.id);
   if (ids.length === 0) return 0;
+  await db.order.deleteMany({ where: { userId: { in: ids } } });
   const { count } = await db.user.deleteMany({ where: { id: { in: ids } } });
   return count;
 }
@@ -63,7 +68,8 @@ export async function deleteTestUsers(
  * 1. refuse unless DATABASE_URL and DIRECT_URL both point at the test database,
  * 2. apply migrations, 3. seed in sync mode so text and prices match the seed file,
  * 4. reset what the seed never touches (isActive, stock), and clear auth state left by earlier
- *    runs (test accounts, sessions, rate-limit counters), so every run starts the same.
+ *    runs (test accounts and their orders, sessions, rate-limit counters, test products), so
+ *    every run starts the same.
  */
 export async function prepareTestDatabase(): Promise<void> {
   // `migrate deploy` connects through DIRECT_URL, which the guard query below can't see,
@@ -102,6 +108,12 @@ export async function prepareTestDatabase(): Promise<void> {
     await deleteTestUsers(db, TEST_EMAIL_PATTERNS.shared);
     await db.session.deleteMany({});
     await db.rateLimit.deleteMany({});
+    // Products created by tests (it-/e2e- prefixes) that a crashed run left behind.
+    await db.product.deleteMany({
+      where: {
+        OR: TEST_PRODUCT_PREFIXES.map((p) => ({ slug: { startsWith: p } })),
+      },
+    });
   } finally {
     await db.$disconnect();
   }

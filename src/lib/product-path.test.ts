@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { productSlugFromPath } from "./product-path";
+import {
+  isCheckoutPath,
+  orderIdFromPath,
+  productSlugFromPath,
+} from "./product-path";
 
 describe("productSlugFromPath", () => {
   it.each([
@@ -22,5 +26,28 @@ describe("productSlugFromPath", () => {
     ["another section", "/cart/assam-ctc"],
   ])("rejects %s", (_, path) => {
     expect(productSlugFromPath(path)).toBeNull();
+  });
+});
+
+describe("orderIdFromPath", () => {
+  it("returns the id for /orders/<id>", () => {
+    expect(orderIdFromPath("/orders/cmabc123")).toBe("cmabc123");
+    expect(orderIdFromPath("/orders/cmabc123/")).toBe("cmabc123");
+  });
+
+  it("returns null for the list and nested paths", () => {
+    expect(orderIdFromPath("/orders")).toBeNull();
+    expect(orderIdFromPath("/orders/")).toBeNull();
+    expect(orderIdFromPath("/orders/a/b")).toBeNull();
+    expect(orderIdFromPath("/products/a")).toBeNull();
+  });
+});
+
+describe("isCheckoutPath", () => {
+  it("matches only the checkout page", () => {
+    expect(isCheckoutPath("/checkout")).toBe(true);
+    expect(isCheckoutPath("/checkout/")).toBe(true);
+    expect(isCheckoutPath("/checkout/x")).toBe(false);
+    expect(isCheckoutPath("/cart")).toBe(false);
   });
 });

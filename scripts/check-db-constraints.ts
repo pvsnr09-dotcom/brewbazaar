@@ -1,5 +1,6 @@
 /**
- * Proves the database-level rules from the check-constraints migration.
+ * Proves the database-level rules from the CHECK-constraint migrations (products, packs, cart and
+ * order lines, orders, sessions, rate limits) and the unique indexes.
  * Runs ONLY against DATABASE_URL_TEST, and refuses any database not named "brewbazaar_test".
  * Every row it creates uses the "constraint-check-" prefix and is deleted at the end.
  *
@@ -278,36 +279,83 @@ async function main() {
       }),
   );
 
-  // order_item: quantity must be positive (order + item are created atomically, so nothing is left).
+  // Orders (Phase 4). An order and its lines are created atomically, so a rejected line leaves
+  // nothing behind.
+  const order = (
+    suffix: string,
+    fields: Partial<{
+      totalPaise: number;
+      phone: string;
+      pincode: string;
+    }> = {},
+    line: Partial<{
+      sizeGrams: number;
+      unitPricePaise: number;
+      quantity: number;
+    }> = {},
+  ) =>
+    db.order.create({
+      data: {
+        userId: user.id,
+        status: "PAID",
+        totalPaise: 29900,
+        fullName: "Constraint Check",
+        phone: "9999999999",
+        line1: "1 Test Street",
+        city: "Bengaluru",
+        state: "Karnataka",
+        pincode: "560001",
+        idempotencyKey: `${PREFIX}order-${suffix}`,
+        ...fields,
+        items: {
+          create: [
+            {
+              variantId: teaVariant.id,
+              productName: "Constraint check tea",
+              sizeGrams: 100,
+              unitPricePaise: 29900,
+              quantity: 1,
+              ...line,
+            },
+          ],
+        },
+      },
+    });
+  await expectAccept("valid order with one line", () => order("ok"));
+  await expectReject(
+    "second order with the same idempotency key",
+    "P2002",
+    () => order("ok"),
+  );
   await expectReject(
     "order line with quantity 0",
     "order_item_quantity_positive_check",
-    () =>
-      db.order.create({
-        data: {
-          userId: user.id,
-          status: "PAID",
-          totalPaise: 0,
-          fullName: "Constraint Check",
-          phone: "9999999999",
-          line1: "1 Test Street",
-          city: "Test",
-          state: "Test",
-          pincode: "000000",
-          idempotencyKey: `${PREFIX}order`,
-          items: {
-            create: [
-              {
-                variantId: teaVariant.id,
-                productName: "Constraint check tea",
-                sizeGrams: 100,
-                unitPricePaise: 29900,
-                quantity: 0,
-              },
-            ],
-          },
-        },
-      }),
+    () => order("qty", {}, { quantity: 0 }),
+  );
+  await expectReject(
+    "order line with unit price 0",
+    "order_item_unit_price_paise_positive_check",
+    () => order("price", {}, { unitPricePaise: 0 }),
+  );
+  await expectReject(
+    "order line with a 200 g pack",
+    "order_item_size_grams_allowed_check",
+    () => order("size", {}, { sizeGrams: 200 }),
+  );
+  await expectReject(
+    "order with total 0",
+    "order_total_paise_positive_check",
+    () => order("total", { totalPaise: 0 }),
+  );
+  await expectReject(
+    "order with phone '+919999999999' (not normalised)",
+    "order_phone_format_check",
+    () => order("phone", { phone: "+919999999999" }),
+  );
+  await expectReject(
+    "order with pincode '012345'",
+    "order_pincode_format_check",
+    () => order("pincode", { pincode: "012345" }),
   );
 
   // session (Phase 2): expiry after creation; rows die with their user.

@@ -12,25 +12,47 @@ export const E2E_EMAIL = /^e2e\+[a-z0-9-]+@example\.com$/;
 export const E2E_PRODUCT_PREFIX = "e2e-";
 
 export type E2eUser = { email: string; password: string };
+
+/** One user per scenario, so tests running in parallel never share a cart or orders. */
+export const E2E_USER_ROLES = [
+  "shopper", // full purchase flow
+  "auth", // auth.spec.ts
+  "other", // owns otherOrderId (another user's order → 404)
+  "extra", // empty cart → checkout blocked
+  "decliner", // declined card
+  "returner", // logged-out add to cart → login → back
+  "keeper", // cart survives logout/login
+  "doubler", // double-click on Place order
+  "prober", // API-level checks that must not change any cart
+] as const;
+export type E2eUserRole = (typeof E2E_USER_ROLES)[number];
+
 export type E2eFixtures = {
-  users: Record<"shopper" | "auth" | "other" | "extra", E2eUser>;
+  users: Record<E2eUserRole, E2eUser>;
+  /** Coffee: 100 g stock 50, 250 g stock 4 (so "Only N left" shows the stock drop). */
   productSlug: string;
+  /** Tea: both packs stock 50. */
+  teaSlug: string;
+  /** A PAID order that belongs to users.other. */
+  otherOrderId: string;
 };
 
 export const FIXTURES_ENV = "E2E_FIXTURES";
 
-/** USERs for the tests (one per area so parallel tests never share a cart) and a test coffee. */
+/** USERs for the tests, a test coffee, a test tea and an order owned by users.other. */
 export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
   const stamp = `${Date.now()}-${randomUUID().slice(0, 6)}`;
-  const roles = ["shopper", "auth", "other", "extra"] as const;
   const users = {} as E2eFixtures["users"];
-  for (const role of roles) {
+  const ids = {} as Record<E2eUserRole, string>;
+  for (const role of E2E_USER_ROLES) {
     const email = `e2e+${stamp}-${role}@example.com`;
     const password = `e2e-${randomUUID()}`;
-    await db.user.create({
+    const user = await db.user.create({
       data: { email, passwordHash: await hashPassword(password), role: "USER" },
+      select: { id: true },
     });
     users[role] = { email, password };
+    ids[role] = user.id;
   }
 
   const productSlug = `${E2E_PRODUCT_PREFIX}${stamp}-coffee`;
@@ -53,12 +75,69 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
       variants: {
         create: [
           { sizeGrams: 100, pricePaise: 29900, stock: 50 },
-          { sizeGrams: 250, pricePaise: 64900, stock: 50 },
+          { sizeGrams: 250, pricePaise: 64900, stock: 4 },
         ],
       },
     },
   });
-  return { users, productSlug };
+
+  const teaSlug = `${E2E_PRODUCT_PREFIX}${stamp}-tea`;
+  const tea = await db.product.create({
+    data: {
+      slug: teaSlug,
+      name: `E2E Test Tea ${stamp}`,
+      type: "TEA",
+      origin,
+      originCountries: originCountries(origin),
+      description:
+        "Automated-test product, created and deleted by the E2E suite. Not for sale.",
+      tasteNotes: ["malty", "honey"],
+      roastLevel: null,
+      imageUrl: "/products/assam-ctc.svg",
+      brewWaterMl: 200,
+      brewTempC: 95,
+      brewTimeSec: 240,
+      variants: {
+        create: [
+          { sizeGrams: 100, pricePaise: 24900, stock: 50 },
+          { sizeGrams: 250, pricePaise: 54900, stock: 50 },
+        ],
+      },
+    },
+    select: { variants: { where: { sizeGrams: 100 }, select: { id: true } } },
+  });
+
+  // Another user's order, created directly (no stock change), for the ownership test.
+  const otherOrder = await db.order.create({
+    data: {
+      userId: ids.other,
+      status: "PAID",
+      totalPaise: 24900,
+      fullName: "E2E Other",
+      phone: "9876543210",
+      line1: "1 Test Street",
+      city: "Bengaluru",
+      state: "Karnataka",
+      pincode: "560001",
+      paymentRef: "mock_ok_e2efixture",
+      idempotencyKey: randomUUID(),
+      items: {
+        create: [
+          {
+            variantId: tea.variants[0]!.id,
+            productName: `E2E Test Tea ${stamp}`,
+            sizeGrams: 100,
+            grind: null,
+            unitPricePaise: 24900,
+            quantity: 1,
+          },
+        ],
+      },
+    },
+    select: { id: true },
+  });
+
+  return { users, productSlug, teaSlug, otherOrderId: otherOrder.id };
 }
 
 /** Counts of everything the E2E suite may leave behind (all should be 0 after teardown). */
