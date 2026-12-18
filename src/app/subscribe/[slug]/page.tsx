@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { BlockSkeleton } from "@/components/page-shell";
@@ -37,6 +38,8 @@ async function SubscribeContents({
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   // Server-side check (the proxy's cookie check is only optimistic).
   await requireUser(`/subscribe/${slug}`);
+  // Packs carry the day's expiry markdown: always read at request time.
+  await connection();
   const [product, packs] = await Promise.all([
     getCatalogProduct(slug),
     getProductPacks(slug),

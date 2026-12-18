@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { AddToCart } from "@/components/add-to-cart";
@@ -68,6 +69,8 @@ async function ProductDetails({
   });
   // Descriptive content is cached (tag product:<slug>); price and stock are read fresh on every
   // request so they're right even straight after a purchase.
+  // Packs carry the day's expiry markdown: always read at request time.
+  await connection();
   const [product, packs, reviews] = await Promise.all([
     getCatalogProduct(slug),
     getProductPacks(slug),

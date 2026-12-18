@@ -204,6 +204,13 @@ export async function restoreOrderStock(
       variant: { select: { product: { select: { slug: true } } } },
     },
   });
+  // Same lock order as allocateStock (packs, then batches), so a cancel can't deadlock a checkout.
+  const ids = [
+    ...new Set(items.flatMap((i) => (i.variantId ? [i.variantId] : []))),
+  ].sort();
+  if (ids.length > 0)
+    await tx.$queryRaw`SELECT "id" FROM "product_variant"
+      WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`;
   const slugs = new Set<string>();
   for (const item of items) {
     if (!item.variantId) continue;
@@ -242,6 +249,9 @@ export async function writeOffExpired(now: Date): Promise<WriteOff[]> {
   const done: WriteOff[] = [];
   for (const batch of expired) {
     const quantity = await db.$transaction(async (tx) => {
+      // Pack first, then batch: the same lock order as allocateStock.
+      await tx.$queryRaw`SELECT "id" FROM "product_variant"
+        WHERE "id" = ${batch.variantId} FOR UPDATE`;
       const rows = await tx.$queryRaw<{ quantity: number }[]>`
         SELECT "quantity" FROM "stock_batch" WHERE "id" = ${batch.id} FOR UPDATE`;
       const qty = rows[0]?.quantity ?? 0;
