@@ -31,7 +31,8 @@ export default defineConfig({
     include: ["tests/integration/**/*.test.ts"],
     globalSetup: ["tests/integration/global-setup.ts"],
     setupFiles: ["tests/integration/setup.ts"],
-    env: { DATABASE_URL: testUrl, DIRECT_URL: testUrl },
+    // AI calls use the deterministic stub: no network, no key needed, no cost.
+    env: { DATABASE_URL: testUrl, DIRECT_URL: testUrl, AI_PROVIDER: "stub" },
     // One file at a time: the tests share one database.
     fileParallelism: false,
     testTimeout: 30_000,

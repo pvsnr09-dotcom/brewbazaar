@@ -53,6 +53,8 @@ export default defineConfig({
         env: {
           DATABASE_URL: process.env.DATABASE_URL ?? "",
           DIRECT_URL: process.env.DIRECT_URL ?? "",
+          // The local server uses the AI stub; live runs use whatever production is set to.
+          AI_PROVIDER: "stub",
         },
       },
 });
