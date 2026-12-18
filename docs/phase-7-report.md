@@ -98,15 +98,15 @@ Measured on 2026-12-18.
 
 ## Tests (real runs)
 
-| Suite                             | Result                                                                                                                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit (`npm test`)                 | **444 / 444**: new ones include `subscriptions.test.ts` (date clamping incl. Jan 31 → Feb 28 / Feb 29, no drift, missed months, keys, schema negatives) and `cron-auth.test.ts` |
-| Integration (`test:integration`)  | **155 / 155**: `subscriptions.test.ts` 19 (incl. a mocked clock), `reviews.test.ts` 20, `taste-match.test.ts` 12, `geo.test.ts` 13                                              |
-| E2E local (full)                  | **102 / 102**, leftovers all 0                                                                                                                                                  |
-| E2E live (full, at `cb448c6`)     | **102 / 102**, leftovers all 0 (`e2eUsers`, `e2eProducts`, `e2eOrders`, `e2eSessions`, `e2eReviews`, `e2eSummaries`, `e2eSubscriptions`)                                        |
-| E2E live (full, final code)       | see "Final run" below                                                                                                                                                           |
-| Build with a dummy `DATABASE_URL` | passes                                                                                                                                                                          |
-| CI                                | green on every Phase 7 commit                                                                                                                                                   |
+| Suite                                 | Result                                                                                                                                                                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit (`npm test`)                     | **444 / 444**: new ones include `subscriptions.test.ts` (date clamping incl. Jan 31 → Feb 28 / Feb 29, no drift, missed months, keys, schema negatives) and `cron-auth.test.ts`                                                          |
+| Integration (`test:integration`)      | **155 / 155**: `subscriptions.test.ts` 19 (incl. a mocked clock), `reviews.test.ts` 20, `taste-match.test.ts` 12, `geo.test.ts` 13                                                                                                       |
+| E2E local (full)                      | **102 / 102**, leftovers all 0                                                                                                                                                                                                           |
+| E2E live (full, at `cb448c6`)         | **102 / 102**, leftovers all 0 (`e2eUsers`, `e2eProducts`, `e2eOrders`, `e2eSessions`, `e2eReviews`, `e2eSummaries`, `e2eSubscriptions`)                                                                                                 |
+| E2E live (full, final code `2dc729b`) | 4 workers: 93 / 102, all 9 failures passed on re-run (6 were `ERR_CONNECTION_RESET` / `ECONNRESET` or pages that never loaded). 2 workers: 100 / 102, both passed on re-run (a request that never returned). Leftovers 0 after every run |
+| Build with a dummy `DATABASE_URL`     | passes                                                                                                                                                                                                                                   |
+| CI                                    | green on every Phase 7 commit                                                                                                                                                                                                            |
 
 7e tests named in PLAN.md, all passing:
 
