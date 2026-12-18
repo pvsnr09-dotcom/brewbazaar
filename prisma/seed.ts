@@ -17,6 +17,7 @@
 import bcrypt from "bcryptjs";
 import { db } from "../src/lib/db";
 import { originCountries } from "../src/lib/origin";
+import { defaultMinPricePaise } from "../src/lib/price-rules";
 import { products, type SeedProduct } from "./seed-data/products";
 
 const CONCURRENCY = 5;
@@ -40,7 +41,7 @@ async function seedProduct({ variants, ...fields }: SeedProduct, tally: Tally) {
       data: {
         ...fields,
         originCountries: originCountries(fields.origin),
-        variants: { create: variants },
+        variants: { create: variants.map(withFloor) },
       },
     });
     tally.productsCreated += 1;
@@ -63,17 +64,30 @@ async function seedProduct({ variants, ...fields }: SeedProduct, tally: Tally) {
     );
     if (!current) {
       await db.productVariant.create({
-        data: { productId: existing.id, ...variant },
+        data: { productId: existing.id, ...withFloor(variant) },
       });
       tally.variantsCreated += 1;
     } else if (SYNC) {
       await db.productVariant.update({
         where: { id: current.id },
-        data: { pricePaise: variant.pricePaise }, // never stock
+        // never stock; the floor moves with the price so min <= price always holds
+        data: {
+          pricePaise: variant.pricePaise,
+          minPricePaise: defaultMinPricePaise(variant.pricePaise),
+        },
       });
       tally.pricesUpdated += 1;
     }
   }
+}
+
+function withFloor<T extends { pricePaise: number }>(
+  variant: T,
+): T & { minPricePaise: number } {
+  return {
+    ...variant,
+    minPricePaise: defaultMinPricePaise(variant.pricePaise),
+  };
 }
 
 async function seedProducts(): Promise<Tally> {

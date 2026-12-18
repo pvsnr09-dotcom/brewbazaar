@@ -1,6 +1,7 @@
 import { Prisma, type ProductType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { originCountries } from "@/lib/origin";
+import { priceWarnings } from "@/lib/price-rules";
 import { resolveProductImage } from "@/lib/product-image";
 import {
   type ProductFormData,
@@ -75,7 +76,12 @@ export type AdminProduct = Omit<ProductFormData, "variants" | "slug"> & {
   isActive: boolean;
   /** The stored image (local path or https URL). */
   storedImageUrl: string;
-  packs: { sizeGrams: number; pricePaise: number; stock: number }[];
+  packs: {
+    sizeGrams: number;
+    pricePaise: number;
+    minPricePaise: number;
+    stock: number;
+  }[];
 };
 
 /** One product for the edit form (hidden ones too), or null. */
@@ -99,9 +105,15 @@ export async function getAdminProduct(
       brewTempC: true,
       brewTimeSec: true,
       isActive: true,
+      youtubeVideoId: true,
       variants: {
         orderBy: { sizeGrams: "asc" },
-        select: { sizeGrams: true, pricePaise: true, stock: true },
+        select: {
+          sizeGrams: true,
+          pricePaise: true,
+          minPricePaise: true,
+          stock: true,
+        },
       },
     },
   });
@@ -112,6 +124,7 @@ export async function getAdminProduct(
     tasteNotes: tasteNotes as ProductFormData["tasteNotes"],
     imageUrl: imageUrl.startsWith("https://") ? imageUrl : null,
     storedImageUrl: imageUrl,
+    confirmPrice: false,
     packs: variants.map((v) => ({ ...v })),
   };
 }
@@ -159,6 +172,28 @@ const SLUG_TAKEN: SaveResult = {
   },
 };
 
+/**
+ * Price warnings that need the "Confirm" tick (Phase 9.1): 250 g per gram >= 100 g per gram, or
+ * a price change of more than 50%. Not ticked → the save is refused with the reasons shown.
+ */
+function needsConfirm(
+  data: ProductFormData,
+  previous: { sizeGrams: number; pricePaise: number }[],
+): SaveResult | null {
+  const before = (size: number) =>
+    previous.find((v) => v.sizeGrams === size)?.pricePaise ?? null;
+  const warnings = priceWarnings({
+    price100: data.variants[0].pricePaise,
+    price250: data.variants[1].pricePaise,
+    previous100: before(100),
+    previous250: before(250),
+  });
+  if (warnings.length === 0 || data.confirmPrice) return null;
+  return invalid({
+    confirmPrice: `${warnings.join(" ")} Tick "Confirm" to save anyway.`,
+  });
+}
+
 function productColumns(data: ProductFormData, imageUrl: string) {
   return {
     name: data.name,
@@ -172,6 +207,7 @@ function productColumns(data: ProductFormData, imageUrl: string) {
     brewWaterMl: data.brewWaterMl,
     brewTempC: data.brewTempC,
     brewTimeSec: data.brewTimeSec,
+    youtubeVideoId: data.youtubeVideoId,
   };
 }
 
@@ -187,6 +223,8 @@ export async function createProduct(body: unknown): Promise<SaveResult> {
     select: { id: true },
   });
   if (existing) return SLUG_TAKEN;
+  const confirm = needsConfirm(data, []);
+  if (confirm) return confirm;
 
   try {
     const product = await db.product.create({
@@ -220,7 +258,11 @@ export async function updateProduct(
   if (!isProductId(id)) return { ok: false, status: 404, error: "not_found" };
   const current = await db.product.findUnique({
     where: { id },
-    select: { slug: true, imageUrl: true },
+    select: {
+      slug: true,
+      imageUrl: true,
+      variants: { select: { sizeGrams: true, pricePaise: true } },
+    },
   });
   if (!current) return { ok: false, status: 404, error: "not_found" };
 
@@ -236,6 +278,8 @@ export async function updateProduct(
   const parsed = parseProductForm(body, "edit");
   if (!parsed.success) return invalid(parsed.fieldErrors);
   const data = parsed.data;
+  const confirm = needsConfirm(data, current.variants);
+  if (confirm) return confirm;
 
   await db.$transaction([
     db.product.update({
@@ -256,7 +300,11 @@ export async function updateProduct(
           productId_sizeGrams: { productId: id, sizeGrams: v.sizeGrams },
         },
         create: { productId: id, ...v },
-        update: { pricePaise: v.pricePaise, stock: v.stock },
+        update: {
+          pricePaise: v.pricePaise,
+          minPricePaise: v.minPricePaise,
+          stock: v.stock,
+        },
       }),
     ),
   ]);

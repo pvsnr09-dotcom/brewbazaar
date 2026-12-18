@@ -78,8 +78,18 @@ async function main() {
         brewTimeSec: 240,
         variants: {
           create: [
-            { sizeGrams: 100, pricePaise: 34900, stock: 5 },
-            { sizeGrams: 250, pricePaise: 79900, stock: 5 },
+            {
+              sizeGrams: 100,
+              pricePaise: 34900,
+              minPricePaise: 17450,
+              stock: 5,
+            },
+            {
+              sizeGrams: 250,
+              pricePaise: 79900,
+              minPricePaise: 39950,
+              stock: 5,
+            },
           ],
         },
       },

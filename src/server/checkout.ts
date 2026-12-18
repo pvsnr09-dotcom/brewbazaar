@@ -6,8 +6,10 @@ import {
   mockPaymentRef,
   USE_TEST_CARD_MESSAGE,
 } from "@/lib/payment";
+import { PRICE_BLOCKED_MESSAGE, type PriceViolation } from "@/lib/price-rules";
 import { fieldErrors } from "@/lib/validation/auth";
 import { type CheckoutInput, checkoutSchema } from "@/lib/validation/checkout";
+import { priceGuard, recordPriceAlerts } from "@/server/price-guard";
 
 /**
  * Checkout with the mock card (PLAN.md Phase 4, decision 3: synchronous, no PENDING state).
@@ -58,7 +60,8 @@ export type CheckoutResult =
       message: string;
       items: CheckoutItemProblem[];
     }
-  | { ok: false; status: 409; error: "already_submitted"; message: string };
+  | { ok: false; status: 409; error: "already_submitted"; message: string }
+  | { ok: false; status: 409; error: "price_blocked"; message: string };
 
 type Failure = Exclude<CheckoutResult, { ok: true }>;
 
@@ -73,9 +76,36 @@ const EMPTY_CART: Failure = {
 
 /** Thrown inside the transaction to roll it back with a specific result. */
 class CheckoutAbort extends Error {
-  constructor(readonly result: Failure) {
+  constructor(
+    readonly result: Failure,
+    readonly violations: PriceViolation[] = [],
+  ) {
     super(result.error);
   }
+}
+
+/** Run the wrong-price guard on the cart; blocked → abort (no order, no stock change). */
+async function guardPrices(
+  client: Tx | typeof db,
+  rows: CartRow[],
+  now: Date,
+): Promise<Map<string, number>> {
+  const guard = await priceGuard(
+    client,
+    rows.map((row) => ({ variantId: row.variant.id, quantity: row.quantity })),
+    { now },
+  );
+  if (!guard.ok)
+    throw new CheckoutAbort(
+      {
+        ok: false,
+        status: 409,
+        error: "price_blocked",
+        message: PRICE_BLOCKED_MESSAGE,
+      },
+      guard.violations,
+    );
+  return new Map(guard.lines.map((l) => [l.variantId, l.unitPricePaise]));
 }
 
 const CART_LINE_SELECT = {
@@ -189,14 +219,15 @@ function orderData(
   input: CheckoutInput,
   rows: CartRow[],
   status: "PAID" | "FAILED",
+  prices: Map<string, number>,
 ): Prisma.OrderUncheckedCreateInput {
+  // Unit prices come from the guard (DB price after any markdown), never from the client.
+  const unit = (row: CartRow) =>
+    prices.get(row.variant.id) ?? row.variant.pricePaise;
   return {
     userId,
     status,
-    totalPaise: rows.reduce(
-      (sum, row) => sum + row.variant.pricePaise * row.quantity,
-      0,
-    ),
+    totalPaise: rows.reduce((sum, row) => sum + unit(row) * row.quantity, 0),
     fullName: input.fullName,
     phone: input.phone,
     line1: input.line1,
@@ -212,7 +243,7 @@ function orderData(
         productName: row.variant.product.name,
         sizeGrams: row.variant.sizeGrams,
         grind: row.grind,
-        unitPricePaise: row.variant.pricePaise,
+        unitPricePaise: unit(row),
         quantity: row.quantity,
       })),
     },
@@ -272,7 +303,7 @@ async function readCart(
   });
 }
 
-async function paidOrder(userId: string, input: CheckoutInput) {
+async function paidOrder(userId: string, input: CheckoutInput, now: Date) {
   return db.$transaction(
     async (tx) => {
       // Lock this user's cart row: two checkouts of the same cart (two tabs, a double click)
@@ -284,9 +315,10 @@ async function paidOrder(userId: string, input: CheckoutInput) {
 
       const rows = await readCart(tx, cartId);
       checkLines(rows);
+      const prices = await guardPrices(tx, rows, now);
 
       const order = await tx.order.create({
-        data: orderData(userId, input, rows, "PAID"),
+        data: orderData(userId, input, rows, "PAID", prices),
         select: { id: true },
       });
       await tx.cartItem.deleteMany({ where: { cartId } });
@@ -339,6 +371,7 @@ async function paidOrder(userId: string, input: CheckoutInput) {
 async function failedOrder(
   userId: string,
   input: CheckoutInput,
+  now: Date,
 ): Promise<string> {
   const cart = await db.cart.findUnique({
     where: { userId },
@@ -346,8 +379,9 @@ async function failedOrder(
   });
   const rows = cart ? await readCart(db, cart.id) : [];
   checkLines(rows);
+  const prices = await guardPrices(db, rows, now);
   const order = await db.order.create({
-    data: orderData(userId, input, rows, "FAILED"),
+    data: orderData(userId, input, rows, "FAILED", prices),
     select: { id: true },
   });
   return order.id;
@@ -380,9 +414,10 @@ export async function placeOrder(
       fieldErrors: { cardNumber: USE_TEST_CARD_MESSAGE },
     };
 
+  const at = now ? now() : new Date();
   try {
     if (outcome === "declined") {
-      const orderId = await failedOrder(userId, input);
+      const orderId = await failedOrder(userId, input, at);
       return {
         ok: false,
         status: 402,
@@ -391,7 +426,7 @@ export async function placeOrder(
         message: DECLINED_MESSAGE,
       };
     }
-    const { orderId, slugs } = await paidOrder(userId, input);
+    const { orderId, slugs } = await paidOrder(userId, input, at);
     return { ok: true, status: "PAID", orderId, replayed: false, slugs };
   } catch (error) {
     // A concurrent request with the same key finished first: answer with its order. (The
@@ -403,7 +438,10 @@ export async function placeOrder(
       const repeated = await replay(userId, input.idempotencyKey);
       if (repeated) return repeated;
     }
-    if (error instanceof CheckoutAbort) return error.result;
+    if (error instanceof CheckoutAbort) {
+      await recordPriceAlerts(error.violations, "checkout");
+      return error.result;
+    }
     throw error;
   }
 }

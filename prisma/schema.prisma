@@ -123,6 +123,8 @@ model Product {
   brewTempC       Int         @map("brew_temp_c")
   brewTimeSec     Int         @map("brew_time_sec")
   isActive        Boolean     @default(true) @map("is_active")
+  /// 11-character YouTube video ID only, never a URL (DB CHECK).
+  youtubeVideoId  String?     @map("youtube_video_id")
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
@@ -139,19 +141,22 @@ model Product {
 }
 
 model ProductVariant {
-  id         String @id @default(cuid())
-  productId  String @map("product_id")
+  id            String @id @default(cuid())
+  productId     String @map("product_id")
   /// 100 or 250 (DB CHECK).
-  sizeGrams  Int    @map("size_grams")
+  sizeGrams     Int    @map("size_grams")
   /// > 0 (DB CHECK).
-  pricePaise Int    @map("price_paise")
+  pricePaise    Int    @map("price_paise")
+  /// Wrong-price guard floor: > 0 and <= pricePaise (DB CHECK). No order may sell below it.
+  minPricePaise Int    @map("min_price_paise")
   /// >= 0 (DB CHECK).
-  stock      Int
+  stock         Int
 
   product       Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
   cartItems     CartItem[]
   orderItems    OrderItem[]
   subscriptions Subscription[]
+  priceAlerts   PriceAlert[]
 
   @@unique([productId, sizeGrams])
   @@map("product_variant")
@@ -313,4 +318,28 @@ model Subscription {
   @@index([userId])
   @@index([status, nextRunAt])
   @@map("subscription")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 9.1: wrong-price guard alerts.
+
+model PriceAlert {
+  id                  String   @id @default(cuid())
+  variantId           String?  @map("variant_id")
+  /// Snapshot so the alert still reads after the product is gone.
+  productName         String   @map("product_name")
+  sizeGrams           Int      @map("size_grams")
+  /// The unit price the order would have charged (paise).
+  attemptedPricePaise Int      @map("attempted_price_paise")
+  /// BELOW_MIN | DISCOUNT_OVER_70 | BELOW_FLOOR | AI (DB CHECK).
+  reason              String
+  /// checkout | subscription | ai-scan (DB CHECK).
+  source              String
+  detail              String?
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("price_alert")
 }

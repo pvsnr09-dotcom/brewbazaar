@@ -13,6 +13,7 @@ export {
   MAX_SUBSCRIPTION_QUANTITY,
   ORDER_PLACED,
   SKIPPED_OUT_OF_STOCK,
+  SKIPPED_PRICE_CHECK,
 } from "@/lib/subscription-rules";
 
 function daysInMonth(year: number, monthIndex: number): number {

@@ -14,7 +14,7 @@ export default async function globalTeardown() {
     const left = await countE2eLeftovers(db);
     console.log(
       `E2E teardown: removed ${removed.reviews} review(s), ${removed.summaries} summary(ies), ` +
-        `${removed.subscriptions} subscription(s), ` +
+        `${removed.subscriptions} subscription(s), ${removed.priceAlerts} price alert(s), ` +
         `${removed.orders} order(s), ${removed.users} user(s), ${removed.products} product(s). ` +
         `Left: ${Object.entries(left)
           .map(([name, count]) => `${name} ${count}`)

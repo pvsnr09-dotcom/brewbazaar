@@ -90,7 +90,8 @@ export function CheckoutForm({ idempotencyKey }: { idempotencyKey: string }) {
       } else if (
         error === "out_of_stock" ||
         error === "unavailable" ||
-        error === "empty_cart"
+        error === "empty_cart" ||
+        error === "price_blocked"
       ) {
         setAlert({
           kind: "stock",

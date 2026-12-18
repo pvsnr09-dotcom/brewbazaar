@@ -10,11 +10,14 @@ import {
   nextRunAfter,
   ORDER_PLACED,
   SKIPPED_OUT_OF_STOCK,
+  SKIPPED_PRICE_CHECK,
   type SubscribeInput,
   subscribeSchema,
   subscriptionOrderKey,
 } from "@/lib/subscriptions";
+import { PRICE_BLOCKED_MESSAGE, type PriceViolation } from "@/lib/price-rules";
 import { fieldErrors } from "@/lib/validation/auth";
+import { priceGuard, recordPriceAlerts } from "@/server/price-guard";
 
 /**
  * Monthly subscriptions (PLAN.md 7e, decision 6).
@@ -75,14 +78,17 @@ export type SubscribeResult =
   | {
       ok: false;
       status: 409;
-      error: "out_of_stock" | "unavailable";
+      error: "out_of_stock" | "unavailable" | "price_blocked";
       message: string;
     };
 
 type SubscribeFailure = Exclude<SubscribeResult, { ok: true }>;
 
 class SubscribeAbort extends Error {
-  constructor(readonly result: SubscribeFailure) {
+  constructor(
+    readonly result: SubscribeFailure,
+    readonly violations: PriceViolation[] = [],
+  ) {
     super(result.error);
   }
 }
@@ -102,11 +108,12 @@ function orderCreate(
   grind: SubscribeInput["grind"],
   quantity: number,
   address: Address,
+  unitPricePaise: number,
 ): Prisma.OrderUncheckedCreateInput {
   return {
     userId,
     status: "PAID",
-    totalPaise: variant.pricePaise * quantity,
+    totalPaise: unitPricePaise * quantity,
     fullName: address.fullName,
     phone: address.phone,
     line1: address.line1,
@@ -123,7 +130,7 @@ function orderCreate(
           productName: variant.product.name,
           sizeGrams: variant.sizeGrams,
           grind,
-          unitPricePaise: variant.pricePaise,
+          unitPricePaise,
           quantity,
         },
       ],
@@ -230,6 +237,21 @@ export async function subscribe(
 
       if (variant.stock < input.quantity)
         throw new SubscribeAbort(outOfStock(variant));
+      const guard = await priceGuard(
+        tx,
+        [{ variantId: variant.id, quantity: input.quantity }],
+        { now: startedAt },
+      );
+      if (!guard.ok)
+        throw new SubscribeAbort(
+          {
+            ok: false,
+            status: 409,
+            error: "price_blocked",
+            message: PRICE_BLOCKED_MESSAGE,
+          },
+          guard.violations,
+        );
 
       const subscription = await tx.subscription.create({
         data: {
@@ -262,6 +284,7 @@ export async function subscribe(
           input.grind,
           input.quantity,
           input,
+          guard.lines[0]?.unitPricePaise ?? variant.pricePaise,
         ),
         select: { id: true },
       });
@@ -275,7 +298,10 @@ export async function subscribe(
       };
     }, TX_OPTIONS);
   } catch (error) {
-    if (error instanceof SubscribeAbort) return error.result;
+    if (error instanceof SubscribeAbort) {
+      await recordPriceAlerts(error.violations, "subscription");
+      return error.result;
+    }
     throw error;
   }
 }
@@ -415,6 +441,21 @@ async function runOne(id: string, now: Date): Promise<RunOutcome> {
       return { subscriptionId: id, result: "not_due" as const };
     }
 
+    // The wrong-price guard has the final say: blocked → alert, skip the month, no stock change.
+    const guard = await priceGuard(
+      tx,
+      [{ variantId: variant.id, quantity: sub.quantity }],
+      { now },
+    );
+    if (!guard.ok) {
+      await recordPriceAlerts(guard.violations, "subscription", tx);
+      await tx.subscription.update({
+        where: { id },
+        data: { lastRunAt: now, lastResult: SKIPPED_PRICE_CHECK, nextRunAt },
+      });
+      return { subscriptionId: id, result: "skipped" as const };
+    }
+
     // Stock first: if the pack is short, the UPDATE changes nothing and the month is skipped.
     if (!(await takeStock(tx, variant.id, sub.quantity))) return skip();
     const order = await tx.order.create({
@@ -426,6 +467,7 @@ async function runOne(id: string, now: Date): Promise<RunOutcome> {
         sub.grind,
         sub.quantity,
         sub,
+        guard.lines[0]?.unitPricePaise ?? variant.pricePaise,
       ),
       select: { id: true },
     });

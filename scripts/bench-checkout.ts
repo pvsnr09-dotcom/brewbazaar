@@ -91,8 +91,8 @@ async function createProduct(db: Db, slug: string, stock: number) {
       brewTimeSec: 240,
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: 29900, stock },
-          { sizeGrams: 250, pricePaise: 64900, stock: 0 },
+          { sizeGrams: 100, pricePaise: 29900, minPricePaise: 14950, stock },
+          { sizeGrams: 250, pricePaise: 64900, minPricePaise: 32450, stock: 0 },
         ],
       },
     },

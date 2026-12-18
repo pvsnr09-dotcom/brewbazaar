@@ -8,6 +8,7 @@ import {
 } from "@/components/admin/product-form";
 import { BlockSkeleton } from "@/components/page-shell";
 import { paiseToRupees } from "@/lib/money";
+import { youtubeWatchUrl } from "@/lib/youtube";
 import { type AdminProduct, getAdminProduct } from "@/server/admin-products";
 import { requireAdmin } from "@/server/auth/current-user";
 
@@ -35,6 +36,10 @@ function toFormValues(product: AdminProduct): ProductFormValues {
     const p = pack(size);
     return p ? paiseToRupees(p.pricePaise) : "";
   };
+  const minPrice = (size: number) => {
+    const p = pack(size);
+    return p ? paiseToRupees(p.minPricePaise) : "";
+  };
   return {
     name: product.name,
     slug: product.slug,
@@ -51,6 +56,11 @@ function toFormValues(product: AdminProduct): ProductFormValues {
     stock100: String(pack(100)?.stock ?? ""),
     price250: price(250),
     stock250: String(pack(250)?.stock ?? ""),
+    min100: minPrice(100),
+    min250: minPrice(250),
+    youtubeUrl: product.youtubeVideoId
+      ? youtubeWatchUrl(product.youtubeVideoId)
+      : "",
   };
 }
 

@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { RUPEES_PATTERN, rupeesToPaise } from "@/lib/money";
 import { MAX_SLUG_LENGTH } from "@/lib/slug";
+import { defaultMinPricePaise } from "@/lib/price-rules";
 import { TASTE_NOTES } from "@/lib/taste-notes";
+import { parseYoutubeId } from "@/lib/youtube";
 
 // Shared by the seed-data tests and (Phase 5) the admin product form.
 // Pure: no Prisma import, so it can also run in the browser.
@@ -143,7 +145,11 @@ export type ProductFormField =
   | "price100"
   | "stock100"
   | "price250"
-  | "stock250";
+  | "stock250"
+  | "min100"
+  | "min250"
+  | "youtubeUrl"
+  | "confirmPrice";
 
 /** "" and whitespace become undefined, so "required" messages show instead of type errors. */
 const blankToUndefined = (value: unknown) =>
@@ -177,6 +183,23 @@ function rupeePrice(pack: string) {
       )
       .transform((rupees) => rupeesToPaise(rupees) ?? 0)
       .refine((paise) => paise > 0, `The ${pack} price must be more than ₹0`),
+  );
+}
+
+/** Optional rupee field: blank → null (the server then uses the default floor). */
+function optionalRupeePrice(label: string) {
+  return z.preprocess(
+    (value) => {
+      const v = typeof value === "number" ? String(value) : value;
+      return blankToUndefined(v) ?? null;
+    },
+    z
+      .string({ error: `Enter the ${label} in rupees` })
+      .trim()
+      .regex(RUPEES_PATTERN, `Enter the ${label} in rupees, e.g. 199`)
+      .transform((rupees) => rupeesToPaise(rupees) ?? 0)
+      .refine((paise) => paise > 0, `The ${label} must be more than ₹0`)
+      .nullable(),
   );
 }
 
@@ -236,6 +259,24 @@ const productFormBase = z.object({
   stock100: wholeNumber("100 g stock", 0, MAX_STOCK),
   price250: rupeePrice("250 g"),
   stock250: wholeNumber("250 g stock", 0, MAX_STOCK),
+  min100: optionalRupeePrice("100 g minimum price"),
+  min250: optionalRupeePrice("250 g minimum price"),
+  youtubeUrl: z.preprocess(
+    (value) => blankToUndefined(value) ?? null,
+    z
+      .string({ error: "Paste a YouTube link" })
+      .trim()
+      .max(300, "The video link must be at most 300 characters")
+      .refine(
+        (url) => parseYoutubeId(url) !== null,
+        "Paste a youtube.com/watch?v=, youtu.be/, youtube.com/shorts/ or youtube.com/embed/ link",
+      )
+      .nullable(),
+  ),
+  confirmPrice: z.preprocess(
+    (value) => value === true || value === "on" || value === "true",
+    z.boolean(),
+  ),
 });
 
 function isHttpsUrl(value: string): boolean {
@@ -272,6 +313,15 @@ function crossFieldErrors(
         : null;
   const price100 = paise(raw.price100);
   const price250 = paise(raw.price250);
+  for (const [field, price, label] of [
+    ["min100", price100, "100 g"],
+    ["min250", price250, "250 g"],
+  ] as const) {
+    const min = paise(raw[field]);
+    if (min && price && min > price)
+      errors[field] =
+        `The ${label} minimum price can't be more than its price (the price is below the minimum)`;
+  }
   if (price100 && price250) {
     if (price250 <= price100)
       errors.price250 = "The 250 g price must be more than the 100 g price";
@@ -298,9 +348,23 @@ export type ProductFormData = {
   brewTempC: number;
   brewTimeSec: number;
   variants: [
-    { sizeGrams: 100; pricePaise: number; stock: number },
-    { sizeGrams: 250; pricePaise: number; stock: number },
+    {
+      sizeGrams: 100;
+      pricePaise: number;
+      minPricePaise: number;
+      stock: number;
+    },
+    {
+      sizeGrams: 250;
+      pricePaise: number;
+      minPricePaise: number;
+      stock: number;
+    },
   ];
+  /** 11-character ID, or null for "no video". */
+  youtubeVideoId: string | null;
+  /** The admin ticked "Confirm" for price warnings. */
+  confirmPrice: boolean;
 };
 
 export type ProductFormResult =
@@ -352,9 +416,21 @@ export function parseProductForm(
       brewTempC: form.brewTempC,
       brewTimeSec: form.brewTimeSec,
       variants: [
-        { sizeGrams: 100, pricePaise: form.price100, stock: form.stock100 },
-        { sizeGrams: 250, pricePaise: form.price250, stock: form.stock250 },
+        {
+          sizeGrams: 100,
+          pricePaise: form.price100,
+          minPricePaise: form.min100 ?? defaultMinPricePaise(form.price100),
+          stock: form.stock100,
+        },
+        {
+          sizeGrams: 250,
+          pricePaise: form.price250,
+          minPricePaise: form.min250 ?? defaultMinPricePaise(form.price250),
+          stock: form.stock250,
+        },
       ],
+      youtubeVideoId: form.youtubeUrl ? parseYoutubeId(form.youtubeUrl) : null,
+      confirmPrice: form.confirmPrice,
     },
   };
 }

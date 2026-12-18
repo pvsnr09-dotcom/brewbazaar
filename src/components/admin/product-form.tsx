@@ -30,6 +30,10 @@ export type ProductFormValues = {
   stock100: string;
   price250: string;
   stock250: string;
+  /** Minimum (floor) prices in rupees; blank → 50% of the price. */
+  min100: string;
+  min250: string;
+  youtubeUrl: string;
 };
 
 export const EMPTY_PRODUCT_FORM: ProductFormValues = {
@@ -48,6 +52,9 @@ export const EMPTY_PRODUCT_FORM: ProductFormValues = {
   stock100: "",
   price250: "",
   stock250: "",
+  min100: "",
+  min250: "",
+  youtubeUrl: "",
 };
 
 type Errors = Partial<Record<ProductFormField | "form", string>>;
@@ -159,6 +166,10 @@ export function ProductForm({
       stock100: text("stock100"),
       price250: text("price250"),
       stock250: text("stock250"),
+      min100: text("min100"),
+      min250: text("min250"),
+      youtubeUrl: text("youtubeUrl"),
+      confirmPrice: data.get("confirmPrice") === "on",
     };
   }
 
@@ -449,6 +460,26 @@ export function ProductForm({
             />
           )}
         </Field>
+
+        <Field
+          name="youtubeUrl"
+          label="Brewing video (optional)"
+          error={errors.youtubeUrl}
+          hint="A youtube.com/watch?v=, youtu.be/, youtube.com/shorts/ or youtube.com/embed/ link. Only the video ID is stored."
+        >
+          {(props) => (
+            <input
+              {...props}
+              name="youtubeUrl"
+              type="url"
+              inputMode="url"
+              defaultValue={initial.youtubeUrl}
+              maxLength={300}
+              data-testid="product-youtube"
+              className={INPUT}
+            />
+          )}
+        </Field>
       </fieldset>
 
       <fieldset className="space-y-4">
@@ -491,10 +522,11 @@ export function ProductForm({
         </legend>
         <p className="text-sm text-brown-muted">
           Prices in rupees. The 250 g price must be more than the 100 g price
-          and less than 2.5× it.
+          and less than 2.5× it. The minimum price is the wrong-price guard: no
+          order is ever charged below it (blank = 50% of the price).
         </p>
         {([100, 250] as const).map((size) => (
-          <div key={size} className="grid gap-4 sm:grid-cols-2">
+          <div key={size} className="grid gap-4 sm:grid-cols-3">
             <Field
               name={`price${size}`}
               label={`${size} g price (₹)`}
@@ -508,6 +540,23 @@ export function ProductForm({
                   placeholder="e.g. 349 or 349.50"
                   defaultValue={initial[`price${size}`]}
                   data-testid={`product-price${size}`}
+                  className={INPUT}
+                />
+              )}
+            </Field>
+            <Field
+              name={`min${size}`}
+              label={`${size} g minimum price (₹)`}
+              error={errors[`min${size}`]}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  name={`min${size}`}
+                  inputMode="decimal"
+                  placeholder="50% of the price"
+                  defaultValue={initial[`min${size}`]}
+                  data-testid={`product-min${size}`}
                   className={INPUT}
                 />
               )}
@@ -530,6 +579,32 @@ export function ProductForm({
             </Field>
           </div>
         ))}
+        <div>
+          <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              name="confirmPrice"
+              id="product-confirmPrice"
+              aria-invalid={errors.confirmPrice ? true : undefined}
+              aria-describedby={
+                errors.confirmPrice ? "product-confirmPrice-error" : undefined
+              }
+              data-testid="product-confirmPrice"
+              className="size-5 accent-brown focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
+            />
+            Confirm: these prices are right, even if they look unusual
+          </label>
+          {errors.confirmPrice && (
+            <p
+              id="product-confirmPrice-error"
+              role="alert"
+              className="mt-1 text-sm text-coffee"
+              data-testid="product-confirmPrice-error"
+            >
+              {errors.confirmPrice}
+            </p>
+          )}
+        </div>
       </fieldset>
 
       <button

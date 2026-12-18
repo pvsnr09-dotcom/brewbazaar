@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { AddToCart } from "@/components/add-to-cart";
+import { ProductVideo } from "@/components/product-video";
 import { ReviewFormSlot, ReviewsSection } from "@/components/reviews-section";
 import { TypeBadge } from "@/components/type-badge";
 import { formatBrewTime } from "@/lib/brew";
@@ -198,6 +199,25 @@ async function ProductDetails({
             </div>
           </dl>
         </section>
+
+        {product.youtubeVideoId && (
+          <section
+            aria-labelledby="brew-video-heading"
+            data-testid="brew-video"
+            className="rounded-2xl border border-line bg-white/60 p-6 md:col-span-2"
+          >
+            <h2
+              id="brew-video-heading"
+              className="font-display text-xl font-semibold"
+            >
+              Watch how it&apos;s brewed
+            </h2>
+            <ProductVideo
+              videoId={product.youtubeVideoId}
+              productName={product.name}
+            />
+          </section>
+        )}
       </article>
       {reviews && (
         <ReviewsSection

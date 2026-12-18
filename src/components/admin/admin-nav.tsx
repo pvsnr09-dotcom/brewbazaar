@@ -7,12 +7,14 @@ const LINK =
 export function AdminNav({
   current,
 }: {
-  current: "dashboard" | "products" | "orders";
+  current: "dashboard" | "products" | "orders" | "price-alerts" | "expiry";
 }) {
   const items = [
     { key: "dashboard", href: "/admin", label: "Dashboard" },
     { key: "products", href: "/admin/products", label: "Products" },
     { key: "orders", href: "/admin/orders", label: "Orders" },
+    { key: "price-alerts", href: "/admin/price-alerts", label: "Price alerts" },
+    { key: "expiry", href: "/admin/expiry", label: "Expiry" },
   ] as const;
   return (
     <nav aria-label="Admin" className="flex flex-wrap gap-2">

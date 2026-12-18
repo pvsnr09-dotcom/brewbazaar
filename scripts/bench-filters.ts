@@ -111,12 +111,14 @@ async function seed(db: Db) {
         productId: id,
         sizeGrams: 100,
         pricePaise: price,
+        minPricePaise: Math.ceil(price / 2),
         stock: Math.floor(rand() * 60),
       },
       {
         productId: id,
         sizeGrams: 250,
         pricePaise: Math.round(price * 2.2),
+        minPricePaise: Math.ceil(Math.round(price * 2.2) / 2),
         stock: Math.floor(rand() * 60),
       },
     );

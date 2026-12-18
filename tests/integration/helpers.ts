@@ -117,8 +117,18 @@ export async function createTestProduct(
       isActive,
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: prices.small, stock: stock.small },
-          { sizeGrams: 250, pricePaise: prices.large, stock: stock.large },
+          {
+            sizeGrams: 100,
+            pricePaise: prices.small,
+            minPricePaise: Math.ceil(prices.small / 2),
+            stock: stock.small,
+          },
+          {
+            sizeGrams: 250,
+            pricePaise: prices.large,
+            minPricePaise: Math.ceil(prices.large / 2),
+            stock: stock.large,
+          },
         ],
       },
     },

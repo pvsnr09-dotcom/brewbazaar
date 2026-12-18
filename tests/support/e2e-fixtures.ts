@@ -13,6 +13,14 @@ export const E2E_PRODUCT_PREFIX = "e2e-";
 
 export type E2eUser = { email: string; password: string };
 
+/** Price alerts raised by E2E products (their names all start "E2E "). */
+const E2E_ALERT = {
+  OR: [
+    { productName: { startsWith: "E2E " } },
+    { variant: { product: { slug: { startsWith: E2E_PRODUCT_PREFIX } } } },
+  ],
+};
+
 /** One user per scenario, so tests running in parallel never share a cart or orders. */
 export const E2E_USER_ROLES = [
   "shopper", // full purchase flow
@@ -34,6 +42,7 @@ export const E2E_USER_ROLES = [
   "reviewer2", // 7c: bought `reviewed`, already reviewed it (4 stars)
   "reviewer3", // 7c: bought `reviewed`, writes the 3rd review in the test
   "subscriber", // 7e: subscribes to `subscribable` in the test, then cancels
+  "blocked", // 9.1: has `cheap` (₹1) in the cart; checkout is blocked by the price guard
 ] as const;
 export type E2eUserRole = (typeof E2E_USER_ROLES)[number];
 
@@ -58,7 +67,79 @@ export type E2eFixtures = {
   reviewed: { slug: string; name: string };
   /** 7e: a coffee only the subscription test buys (100 g stock 10, 250 g stock 10). */
   subscribable: { slug: string; name: string };
+  /** 9.1: a coffee whose 100 g pack costs ₹1 (below the ₹50 floor); in users.blocked's cart. */
+  cheap: { slug: string; name: string };
+  /** 9.2: a tea with a YouTube video ID, and one without. */
+  video: { slug: string; videoId: string };
+  noVideo: { slug: string };
 };
+
+/** A plain test product with both packs (prices in paise, floor 50% unless given). */
+async function plainProduct(
+  db: Db,
+  slug: string,
+  name: string,
+  {
+    type = "TEA",
+    prices = [29900, 64900],
+    mins,
+    stock = [10, 10],
+    youtubeVideoId = null,
+  }: {
+    type?: "TEA" | "COFFEE";
+    prices?: [number, number];
+    mins?: [number, number];
+    stock?: [number, number];
+    youtubeVideoId?: string | null;
+  } = {},
+) {
+  const origin = "India, E2E Test Estate";
+  return db.product.create({
+    data: {
+      slug,
+      name,
+      type,
+      origin,
+      originCountries: originCountries(origin),
+      description:
+        "Automated-test product, created and deleted by the E2E suite. Not for sale.",
+      tasteNotes: ["nutty", "caramel"],
+      roastLevel: type === "COFFEE" ? "MEDIUM" : null,
+      imageUrl:
+        type === "COFFEE"
+          ? "/products/_placeholder-coffee-medium.svg"
+          : "/products/_placeholder-tea.svg",
+      brewWaterMl: 250,
+      brewTempC: 90,
+      brewTimeSec: 240,
+      youtubeVideoId,
+      variants: {
+        create: [
+          {
+            sizeGrams: 100,
+            pricePaise: prices[0],
+            minPricePaise: mins?.[0] ?? Math.ceil(prices[0] / 2),
+            stock: stock[0],
+          },
+          {
+            sizeGrams: 250,
+            pricePaise: prices[1],
+            minPricePaise: mins?.[1] ?? Math.ceil(prices[1] / 2),
+            stock: stock[1],
+          },
+        ],
+      },
+    },
+    select: {
+      id: true,
+      slug: true,
+      variants: {
+        orderBy: { sizeGrams: "asc" },
+        select: { id: true, sizeGrams: true },
+      },
+    },
+  });
+}
 
 export const FIXTURES_ENV = "E2E_FIXTURES";
 
@@ -97,8 +178,13 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
       brewTimeSec: 240,
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: 29900, stock: 50 },
-          { sizeGrams: 250, pricePaise: 64900, stock: 4 },
+          {
+            sizeGrams: 100,
+            pricePaise: 29900,
+            minPricePaise: 14950,
+            stock: 50,
+          },
+          { sizeGrams: 250, pricePaise: 64900, minPricePaise: 32450, stock: 4 },
         ],
       },
     },
@@ -122,8 +208,18 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
       brewTimeSec: 240,
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: 24900, stock: 50 },
-          { sizeGrams: 250, pricePaise: 54900, stock: 50 },
+          {
+            sizeGrams: 100,
+            pricePaise: 24900,
+            minPricePaise: 12450,
+            stock: 50,
+          },
+          {
+            sizeGrams: 250,
+            pricePaise: 54900,
+            minPricePaise: 27450,
+            stock: 50,
+          },
         ],
       },
     },
@@ -222,8 +318,13 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
       brewTimeSec: 240,
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: 31900, stock: 30 },
-          { sizeGrams: 250, pricePaise: 69900, stock: 5 },
+          {
+            sizeGrams: 100,
+            pricePaise: 31900,
+            minPricePaise: 15950,
+            stock: 30,
+          },
+          { sizeGrams: 250, pricePaise: 69900, minPricePaise: 34950, stock: 5 },
         ],
       },
     },
@@ -267,8 +368,18 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
         brewTimeSec: 120,
         variants: {
           create: [
-            { sizeGrams: 100, pricePaise: 25900, stock: 10 },
-            { sizeGrams: 250, pricePaise: 55900, stock: 10 },
+            {
+              sizeGrams: 100,
+              pricePaise: 25900,
+              minPricePaise: 12950,
+              stock: 10,
+            },
+            {
+              sizeGrams: 250,
+              pricePaise: 55900,
+              minPricePaise: 27950,
+              stock: 10,
+            },
           ],
         },
       },
@@ -297,8 +408,18 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
       brewTimeSec: 180,
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: 29900, stock: 10 },
-          { sizeGrams: 250, pricePaise: 64900, stock: 10 },
+          {
+            sizeGrams: 100,
+            pricePaise: 29900,
+            minPricePaise: 14950,
+            stock: 10,
+          },
+          {
+            sizeGrams: 250,
+            pricePaise: 64900,
+            minPricePaise: 32450,
+            stock: 10,
+          },
         ],
       },
     },
@@ -327,13 +448,55 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
       brewTimeSec: 240,
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: 34900, stock: 10 },
-          { sizeGrams: 250, pricePaise: 79900, stock: 10 },
+          {
+            sizeGrams: 100,
+            pricePaise: 34900,
+            minPricePaise: 17450,
+            stock: 10,
+          },
+          {
+            sizeGrams: 250,
+            pricePaise: 79900,
+            minPricePaise: 39950,
+            stock: 10,
+          },
         ],
       },
     },
     select: { slug: true },
   });
+
+  // 9.1: a pack priced below the ₹50 floor (set straight in the DB, as a typo would be).
+  const cheapName = `E2E Cheap Coffee ${stamp}`;
+  const cheap = await plainProduct(
+    db,
+    `${E2E_PRODUCT_PREFIX}${stamp}-cheap`,
+    cheapName,
+    { type: "COFFEE", prices: [100, 200], mins: [100, 200] },
+  );
+  await db.cart.create({
+    data: {
+      userId: ids.blocked,
+      items: {
+        create: [
+          { variantId: cheap.variants[0]!.id, grind: "FILTER", quantity: 1 },
+        ],
+      },
+    },
+  });
+  // 9.2: product video facade.
+  const videoId = "e2eVideo001";
+  const video = await plainProduct(
+    db,
+    `${E2E_PRODUCT_PREFIX}${stamp}-video`,
+    `E2E Video Tea ${stamp}`,
+    { youtubeVideoId: videoId },
+  );
+  const noVideo = await plainProduct(
+    db,
+    `${E2E_PRODUCT_PREFIX}${stamp}-novideo`,
+    `E2E No Video Tea ${stamp}`,
+  );
 
   const reviewers = ["reviewer1", "reviewer2", "reviewer3"] as const;
   for (const role of reviewers) {
@@ -403,6 +566,9 @@ export async function createE2eFixtures(db: Db): Promise<E2eFixtures> {
     },
     reviewed: { slug: reviewed.slug, name: reviewedName },
     subscribable: { slug: subscribable.slug, name: subscribableName },
+    cheap: { slug: cheap.slug, name: cheapName },
+    video: { slug: video.slug, videoId },
+    noVideo: { slug: noVideo.slug },
   };
 }
 
@@ -416,21 +582,29 @@ export async function countE2eLeftovers(db: Db) {
   ).filter((u) => E2E_EMAIL.test(u.email));
   const ids = users.map((u) => u.id);
   const e2eProduct = { slug: { startsWith: E2E_PRODUCT_PREFIX } };
-  const [products, orders, sessions, reviews, summaries, subscriptions] =
-    await Promise.all([
-      db.product.count({ where: e2eProduct }),
-      db.order.count({ where: { userId: { in: ids } } }),
-      db.session.count({ where: { userId: { in: ids } } }),
-      db.review.count({
-        where: { OR: [{ userId: { in: ids } }, { product: e2eProduct }] },
-      }),
-      db.reviewSummary.count({ where: { product: e2eProduct } }),
-      db.subscription.count({
-        where: {
-          OR: [{ userId: { in: ids } }, { variant: { product: e2eProduct } }],
-        },
-      }),
-    ]);
+  const [
+    products,
+    orders,
+    sessions,
+    reviews,
+    summaries,
+    subscriptions,
+    priceAlerts,
+  ] = await Promise.all([
+    db.product.count({ where: e2eProduct }),
+    db.order.count({ where: { userId: { in: ids } } }),
+    db.session.count({ where: { userId: { in: ids } } }),
+    db.review.count({
+      where: { OR: [{ userId: { in: ids } }, { product: e2eProduct }] },
+    }),
+    db.reviewSummary.count({ where: { product: e2eProduct } }),
+    db.subscription.count({
+      where: {
+        OR: [{ userId: { in: ids } }, { variant: { product: e2eProduct } }],
+      },
+    }),
+    db.priceAlert.count({ where: E2E_ALERT }),
+  ]);
   return {
     e2eUsers: users.length,
     e2eProducts: products,
@@ -439,6 +613,7 @@ export async function countE2eLeftovers(db: Db) {
     e2eReviews: reviews,
     e2eSummaries: summaries,
     e2eSubscriptions: subscriptions,
+    e2ePriceAlerts: priceAlerts,
   };
 }
 
@@ -468,6 +643,7 @@ export async function deleteE2eData(db: Db) {
       OR: [{ userId: { in: ids } }, { variant: { product: e2eProduct } }],
     },
   });
+  const alerts = await db.priceAlert.deleteMany({ where: E2E_ALERT });
   const orders = await db.order.deleteMany({ where: { userId: { in: ids } } });
   const removedUsers = await db.user.deleteMany({ where: { id: { in: ids } } });
   const products = await db.product.deleteMany({
@@ -477,6 +653,7 @@ export async function deleteE2eData(db: Db) {
     reviews: reviews.count,
     summaries: summaries.count,
     subscriptions: subscriptions.count,
+    priceAlerts: alerts.count,
     orders: orders.count,
     users: removedUsers.count,
     products: products.count,

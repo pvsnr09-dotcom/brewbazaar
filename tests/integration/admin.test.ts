@@ -289,6 +289,45 @@ describe("admin: edit a product", () => {
     );
   });
 
+  it("needs the Confirm tick for a price change over 50%, and never saves a price below its minimum", async () => {
+    const own = await createTestProduct(`${PREFIX}-confirm`, {
+      type: "COFFEE",
+    }); // 349 / 799
+    const edit = (over: Record<string, unknown>) =>
+      patch(
+        own.id,
+        formBody({
+          slug: undefined,
+          name: own.name,
+          type: "COFFEE",
+          roastLevel: "MEDIUM",
+          price100: "349",
+          price250: "799",
+          ...over,
+        }),
+      );
+    const unconfirmed = await edit({ price100: "149", price250: "349" });
+    expect(unconfirmed.status).toBe(400);
+    expect(JSON.stringify(unconfirmed.json)).toContain("more than 50%");
+    expect((await getProductPacks(own.slug))?.[0]?.pricePaise).toBe(34900);
+
+    const below = await edit({ price100: "349", min100: "400" });
+    expect(below.status).toBe(400);
+    expect(JSON.stringify(below.json)).toContain("min100");
+
+    const confirmed = await edit({
+      price100: "149",
+      price250: "349",
+      confirmPrice: "on",
+      min100: "100",
+    });
+    expect(confirmed.status).toBe(200);
+    const row = await db.productVariant.findFirstOrThrow({
+      where: { productId: own.id, sizeGrams: 100 },
+    });
+    expect(row).toMatchObject({ pricePaise: 14900, minPricePaise: 10000 });
+  });
+
   it("never changes the slug: a different slug is rejected and nothing changes", async () => {
     const before = await db.product.findUniqueOrThrow({
       where: { id: product.id },

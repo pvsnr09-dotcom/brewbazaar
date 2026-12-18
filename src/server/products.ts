@@ -35,6 +35,8 @@ export type ProductDetail = ProductListItem & {
   brewWaterMl: number;
   brewTempC: number;
   brewTimeSec: number;
+  /** 11-character YouTube ID for "Watch how it's brewed", or null. */
+  youtubeVideoId: string | null;
 };
 
 /** A product is shown in the shop only when it is active and has at least one pack. */
@@ -89,16 +91,25 @@ export async function getProductBySlug(
       brewWaterMl: true,
       brewTempC: true,
       brewTimeSec: true,
+      youtubeVideoId: true,
     },
   });
   if (!row) return null;
-  const { description, brewWaterMl, brewTempC, brewTimeSec, ...listRow } = row;
+  const {
+    description,
+    brewWaterMl,
+    brewTempC,
+    brewTimeSec,
+    youtubeVideoId,
+    ...listRow
+  } = row;
   return {
     ...toListItem(listRow),
     description,
     brewWaterMl,
     brewTempC,
     brewTimeSec,
+    youtubeVideoId,
   };
 }
 

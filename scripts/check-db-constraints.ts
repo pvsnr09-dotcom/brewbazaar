@@ -131,8 +131,18 @@ async function main() {
         type: "TEA",
         variants: {
           create: [
-            { sizeGrams: 100, pricePaise: 29900, stock: 10 },
-            { sizeGrams: 250, pricePaise: 64900, stock: 10 },
+            {
+              sizeGrams: 100,
+              pricePaise: 29900,
+              minPricePaise: 14950,
+              stock: 10,
+            },
+            {
+              sizeGrams: 250,
+              pricePaise: 64900,
+              minPricePaise: 32450,
+              stock: 10,
+            },
           ],
         },
       },
@@ -145,7 +155,14 @@ async function main() {
         type: "COFFEE",
         roastLevel: "MEDIUM",
         variants: {
-          create: [{ sizeGrams: 100, pricePaise: 39900, stock: 10 }],
+          create: [
+            {
+              sizeGrams: 100,
+              pricePaise: 39900,
+              minPricePaise: 19950,
+              stock: 10,
+            },
+          ],
         },
       },
     }),
@@ -182,6 +199,7 @@ async function main() {
           productId: bare.id,
           sizeGrams: 100,
           pricePaise: 19900,
+          minPricePaise: 9950,
           stock: -1,
         },
       }),
@@ -195,6 +213,7 @@ async function main() {
           productId: bare.id,
           sizeGrams: 200,
           pricePaise: 19900,
+          minPricePaise: 9950,
           stock: 5,
         },
       }),
@@ -204,7 +223,13 @@ async function main() {
     "product_variant_price_paise_positive_check",
     () =>
       db.productVariant.create({
-        data: { productId: bare.id, sizeGrams: 250, pricePaise: 0, stock: 5 },
+        data: {
+          productId: bare.id,
+          sizeGrams: 250,
+          pricePaise: 0,
+          minPricePaise: 0,
+          stock: 5,
+        },
       }),
   );
 

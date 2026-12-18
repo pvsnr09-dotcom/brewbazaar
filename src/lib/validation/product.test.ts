@@ -190,12 +190,46 @@ describe("admin product form (parseProductForm)", () => {
     expect(result.success).toBe(true);
     if (!result.success) return;
     expect(result.data.variants).toEqual([
-      { sizeGrams: 100, pricePaise: 34950, stock: 20 },
-      { sizeGrams: 250, pricePaise: 79900, stock: 8 },
+      { sizeGrams: 100, pricePaise: 34950, minPricePaise: 17475, stock: 20 },
+      { sizeGrams: 250, pricePaise: 79900, minPricePaise: 39950, stock: 8 },
     ]);
     expect(result.data.roastLevel).toBeNull();
     expect(result.data.imageUrl).toBeNull();
     expect(result.data.slug).toBe("nilgiri-frost");
+    expect(result.data.youtubeVideoId).toBeNull();
+    expect(result.data.confirmPrice).toBe(false);
+  });
+
+  it("takes a minimum price and a YouTube link (stores only the ID)", () => {
+    const result = parseProductForm(
+      {
+        ...valid,
+        min100: "200",
+        min250: "450",
+        youtubeUrl: "https://youtu.be/dQw4w9WgXcQ",
+        confirmPrice: "on",
+      },
+      "create",
+    );
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.variants.map((v) => v.minPricePaise)).toEqual([
+      20000, 45000,
+    ]);
+    expect(result.data.youtubeVideoId).toBe("dQw4w9WgXcQ");
+    expect(result.data.confirmPrice).toBe(true);
+  });
+
+  it("rejects a minimum price above the price, a zero minimum, and a non-YouTube link", () => {
+    expect(errorsOf({ ...valid, min100: "400" })).toMatchObject({
+      min100: expect.stringContaining("can't be more than its price"),
+    });
+    expect(errorsOf({ ...valid, min250: "0" })).toMatchObject({
+      min250: expect.stringContaining("more than ₹0"),
+    });
+    expect(
+      errorsOf({ ...valid, youtubeUrl: "https://vimeo.com/123456" }),
+    ).toMatchObject({ youtubeUrl: expect.stringContaining("youtu.be/") });
   });
 
   it("produces data that also passes the stored product schema", () => {

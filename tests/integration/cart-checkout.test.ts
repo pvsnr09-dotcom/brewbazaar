@@ -62,8 +62,18 @@ async function createProduct(
       isActive: kind !== "hidden",
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: 34900, stock: stock.small },
-          { sizeGrams: 250, pricePaise: 79900, stock: stock.large },
+          {
+            sizeGrams: 100,
+            pricePaise: 34900,
+            minPricePaise: 17450,
+            stock: stock.small,
+          },
+          {
+            sizeGrams: 250,
+            pricePaise: 79900,
+            minPricePaise: 39950,
+            stock: stock.large,
+          },
         ],
       },
     },
@@ -95,8 +105,8 @@ async function createTempTea(suffix: string) {
       brewTimeSec: 180,
       variants: {
         create: [
-          { sizeGrams: 100, pricePaise: 29900, stock: 5 },
-          { sizeGrams: 250, pricePaise: 59900, stock: 5 },
+          { sizeGrams: 100, pricePaise: 29900, minPricePaise: 14950, stock: 5 },
+          { sizeGrams: 250, pricePaise: 59900, minPricePaise: 29950, stock: 5 },
         ],
       },
     },
